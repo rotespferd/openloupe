@@ -65,12 +65,18 @@ bleiben und die Gestaltung nach einem Neustart weiter bearbeitbar ist.
 
 ### Confirmation
 
-Vorhandener Nachweis: `config.py` und `test_config.py` implementieren und prüfen
-Version 1 einschließlich atomarem Austausch. Eine Migration existiert noch nicht.
-Die Pläne [001-01](../plans/001-touch-button-gestaltung/01-seitenleiste-und-konfiguration.md)
-und [001-03](../plans/001-touch-button-gestaltung/03-icons-und-kombination.md)
-sehen Migrationstests, Persistenz über Neustarts und Prüfungen fehlender sowie
-umbenannter Kennungen vor. Dies sind geplante Nachweise, keine ausgeführten Tests.
+`config.py` implementiert Version 2 einschließlich strikter Feldvalidierung,
+Import von Version 1 und atomarem Austausch. `test_config.py` prüft alle Felder,
+Unicode, Fehlerfälle und den Erhalt der bisherigen Datei. `test_gui.py` prüft,
+dass unverändertes Öffnen und Schließen eine Version-1-Datei bytegleich lässt,
+eine Bearbeitung Version 2 schreibt und alle anderen Farben sowie bereits
+vorhandene Gestaltungsfelder erhält. Der bisherige Gerätetransport erhält weiterhin
+nur die 15 Hintergrundfarben; Text und Icons werden in den Folgeplänen ergänzt.
+
+Die Prüfungen fehlender und umbenannter Icons im Katalog sind weiterhin in
+[001-03](../plans/001-touch-button-gestaltung/03-icons-und-kombination.md)
+geplant. Syntaktisch gültige Kennungen werden bereits unabhängig von ihrer
+Katalogexistenz erhalten; ein Katalog und dessen Hinweise sind noch nicht implementiert.
 
 ## Pros and Cons of the Options
 

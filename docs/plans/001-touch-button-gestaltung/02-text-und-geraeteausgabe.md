@@ -29,7 +29,8 @@ die Auswahl öffnet keinen Dialog. Diese Ergebnisse sind vor Beginn im Code vorh
 
 - Spec, die im Kopf genannten ADRs und
   [ADR-0007](../../adr/0007-button-appearance-config-and-icon-identities.md).
-- `src/openloupe/gui.py`: Seitenleiste, `TouchButton`, `MainWindow.set_button`,
+- `src/openloupe/deck.py`: `TouchButton` und Deck-Geometrie.
+- `src/openloupe/gui.py`: Seitenleiste, `MainWindow.set_button`,
   `persist`, `synchronized` und `closeEvent` nach 001-01.
 - `src/openloupe/device.py`: `DeviceWorker.run`, Zustandsübergabe und Reconnect.
 - `src/openloupe/protocol.py`: `rgb565`, `key_rectangle`, `screen_buffer`, `LiveS.draw`.

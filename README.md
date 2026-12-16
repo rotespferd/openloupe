@@ -4,10 +4,13 @@ Ein kleiner Open-Source-Prototyp zur Konfiguration statischer Farben auf dem
 **Loupedeck Live S**, für macOS und Linux. Python, PySide6 / Qt Widgets, MIT-Lizenz.
 
 Die GUI zeigt 15 Touchflächen in drei Zeilen und fünf Spalten, links zwei Drehregler
-und eine Taste, rechts drei Tasten. Anklicken öffnet einen Farbwähler (auf macOS den
-Systemdialog, unter Linux je nach Qt-Plattformintegration). Alternativ gibt es eine
-HEX-Eingabe. Gültige Farbänderungen werden sofort übertragen und automatisch lokal
-gespeichert. „Abbrechen“ im Farbdialog stellt die ursprüngliche Farbe wieder her.
+und eine Taste, rechts drei Tasten. Anklicken wählt eine Touchfläche aus; rechts
+zeigt die Seitenleiste ihre Hintergrundfarbe. Dort gibt es eine HEX-Eingabe und
+„Farbe wählen …“ für den Farbwähler (auf macOS den Systemdialog, unter Linux je
+nach Qt-Plattformintegration). Gültige Farbänderungen werden sofort übertragen und
+automatisch lokal gespeichert. „Abbrechen“ im Farbdialog stellt die ursprüngliche
+Farbe wieder her. Auch der Wechsel zu einer anderen Touchfläche verwirft den
+offenen Farbdialog und dessen Vorschaufarbe.
 
 Die Zahlen 1–15 dienen nur der Orientierung in der GUI. Auf dem Gerät erscheinen
 ausschließlich Farbflächen. Drehregler, physische Tasten und Touch-Eingaben lösen
@@ -74,22 +77,44 @@ Wayland-Modus explizit mit `QT_QPA_PLATFORM=wayland` auswählen.
 - Linux: `${XDG_CONFIG_HOME:-~/.config}/openloupe/config.json`
 - Alternativer Pfad: `openloupe --config /pfad/zur/config.json`
 
+Die Datei verwendet Schema-Version 2:
+
 ```json
 {
-  "version": 1,
+  "version": 2,
   "device": "loupedeck-live-s",
-  "colors": [
-    "#FF0000", "#00FF00", "#0000FF", "#FFFFFF", "#000000",
-    "#202020", "#202020", "#202020", "#202020", "#202020",
-    "#202020", "#202020", "#202020", "#202020", "#202020"
+  "buttons": [
+    {
+      "background": "#FF0000",
+      "text": "",
+      "icon": null,
+      "foreground": null,
+      "text_position": "below"
+    }
   ]
 }
 ```
 
-Reihenfolge: oben links nach rechts, dann die mittlere und untere Zeile. Die Datei
-wird nach Änderungen atomar ersetzt. Defekte oder unbekannte Konfigurationen werden
-beim Start gemeldet und nicht überschrieben. Externe Dateiänderungen werden beim
-nächsten Programmstart eingelesen.
+Das Beispiel zeigt einen Button; eine gültige Datei enthält **genau 15** solcher
+Objekte, von oben links nach rechts, dann die mittlere und untere Zeile. Alle fünf
+Felder sind Pflichtfelder; zusätzliche Felder werden abgewiesen. Farben werden als
+`#RRGGBB` normalisiert. `foreground: null` steht für automatische Kontrastwahl,
+`icon: null` für kein Icon. Icon-Kennungen haben die Form `phosphor:<name>` oder
+`simple-icons:<name>` mit Kleinbuchstaben, Ziffern und Bindestrichen. Text bleibt
+wörtlich einschließlich Leerraum erhalten; `text_position` ist `above` oder `below`.
+Text-, Icon- und Vordergrundbearbeitung sowie deren Darstellung folgen erst in
+späteren Schritten. Diese Werte bleiben bei Hintergrundänderungen erhalten.
+
+Bisherige Version-1-Dateien mit `colors` werden beim Laden verlustfrei übernommen:
+Reihenfolge und alle 15 Farben bleiben gleich, Text und Icon zunächst leer.
+Unverändertes Öffnen und Schließen lässt die vorhandene Datei bytegleich.
+**Erst eine tatsächliche Bearbeitung schreibt Version 2; ältere OpenLoupe-Versionen
+können diese Datei danach nicht mehr lesen.** Eine automatische Rückmigration gibt
+es nicht. Eine fehlende Konfiguration wird mit Standardwerten als Version 2 angelegt.
+
+Die Datei wird nach Änderungen atomar ersetzt. Defekte oder unbekannte
+Konfigurationen werden beim Start gemeldet und nicht überschrieben. Externe
+Dateiänderungen werden beim nächsten Programmstart eingelesen.
 
 Ohne Gerät lässt sich die Konfiguration vollständig bearbeiten. OpenLoupe sucht
 regelmäßig nach dem Live S (`2ec2:0006`). Beim Verbinden werden immer alle Farben

@@ -1,5 +1,5 @@
 import json
-from dataclasses import replace
+from dataclasses import asdict, replace
 
 import pytest
 
@@ -99,8 +99,6 @@ def test_v1_import_keeps_positions_and_never_writes(tmp_path):
     ],
 )
 def test_invalid_v2_fields_are_preserved(tmp_path, field, value):
-    from dataclasses import asdict
-
     data = {
         "version": 2,
         "device": "loupedeck-live-s",
@@ -117,8 +115,6 @@ def test_invalid_v2_fields_are_preserved(tmp_path, field, value):
 
 @pytest.mark.parametrize("mutation", ["missing", "count", "object", "extra", "version", "bool"])
 def test_invalid_v2_structure(tmp_path, mutation):
-    from dataclasses import asdict
-
     data = {
         "version": 2,
         "device": "loupedeck-live-s",
