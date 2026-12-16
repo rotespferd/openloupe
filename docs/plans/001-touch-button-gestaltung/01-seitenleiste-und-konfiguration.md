@@ -1,7 +1,7 @@
 ---
 id: 001-01
 title: Farben in der Seitenleiste bearbeiten und Konfiguration erweitern
-status: in-arbeit
+status: umgesetzt
 depends_on: []                # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/001-touch-button-gestaltung.md
@@ -143,8 +143,11 @@ nicht lesbar. Dies muss in der README ausdrücklich stehen.
 
 ## Abnahmestand am 2026-12-16
 
-Die Umsetzungsschritte sind implementiert und committet. Der Status bleibt
-`in-arbeit`, weil die unten genannten manuellen Plattformprüfungen noch fehlen.
+Die Umsetzungsschritte sind implementiert und committet. Der Nutzer hat den Plan
+am 2026-12-16 nach der Anpassung des Auswahlrahmens als erledigt abgenommen und
+den Merge nach `main` freigegeben. Status: `umgesetzt`. Die nachstehend benannten
+Grenzen der Plattformprüfung bleiben dokumentiert; sie blockieren den Abschluss
+auf ausdrücklichen Nutzerwunsch nicht.
 
 | Kriterium | Nachweis | Ergebnis |
 | --- | --- | --- |
@@ -168,7 +171,7 @@ Ausgeführte Prüfungen (jeweils über RTK):
   rechte Seitenleiste vollständig sichtbar und vom Deck getrennt.
 - Gesamtdiff gegen `main` geprüft, `git diff --check` erfolgreich.
 
-Noch offen:
+Nicht durch diese Umsetzung nachgewiesene Plattformprüfungen:
 
 - Manuelle Bedienprüfung unter macOS: Farbdialog einschließlich Live-Vorschau,
   Abbrechen, Auswahlwechsel, HEX-Eingabe und kleine Fenstergröße. Die erfolgreichen
@@ -178,12 +181,14 @@ Noch offen:
 
 Abweichungen und Abwägungen:
 
-- Die bestehenden Deck-Widgets liegen unverändert in `src/openloupe/deck.py`,
+- Die bestehenden Deck-Widgets liegen in `src/openloupe/deck.py`,
   damit `gui.py` auf Fenster, Auswahl und Bearbeitung beschränkt bleibt.
   Der Lesehinweis in 001-02 ist angepasst; die zugesagten Mutationsschnittstellen
-  bleiben wie geplant.
+  bleiben wie geplant. Der Auswahlrahmen ist auf Nutzerwunsch dauerhaft weiß
+  und 4 Pixel breit, auch bei Tastaturfokus. Die gerenderte Darstellung wurde
+  auf vier Hintergrundfarben geprüft; alle 57 Tests und Ruff bleiben erfolgreich.
 - ADR-0007 deckt Datenmodell, Migration und dauerhafte Icon-Kennungen bereits ab.
   Kein neuer ADR erforderlich; dessen Nachweisabschnitt wurde aktualisiert.
 - Kein Remote eingerichtet: Branch von lokalem `main` bei `f2ad47e` angelegt.
 - Commits mit ausdrücklicher Nutzerfreigabe unsigniert; Git-Signaturkonfiguration
-  unverändert. Kein Push oder Merge.
+  unverändert. Merge nach `main` vom Nutzer freigegeben; kein Push.
