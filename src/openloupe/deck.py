@@ -76,7 +76,7 @@ class TouchButton(QPushButton):
         self.setToolTip(f"Zeile {self.index // 5 + 1}, Spalte {self.index % 5 + 1}: {color}")
         self.setStyleSheet(
             f"QPushButton {{ background-color: {color}; color: {text};"
-            " border: 2px solid transparent; border-radius: 6px; font-size: 15px; }"
-            f"QPushButton:checked {{ border: 2px solid {text}; }}"
-            "QPushButton:focus { border: 2px solid palette(highlight); }"
+            " border: 4px solid transparent; border-radius: 6px; font-size: 15px; }"
+            "QPushButton:focus { border: 4px solid palette(highlight); }"
+            "QPushButton:checked { border: 4px solid #FFFFFF; }"
         )
