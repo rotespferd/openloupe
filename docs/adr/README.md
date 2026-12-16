@@ -19,6 +19,7 @@ Vergleich durch implementierte Prototypen oder Benchmarks hat nicht stattgefunde
 | [0004](0004-device-worker-and-state-synchronization.md) | Ein Geräte-Thread mit Bestätigungen und aktuellen Farbständen | accepted |
 | [0005](0005-foreground-process-lifecycle.md) | Geräteverbindung an den Lebenszyklus der Desktop-Anwendung binden | accepted |
 | [0006](0006-uv-and-nix-distribution.md) | Python-Paket mit uv sowie Nix-Flake für NixOS/Sway | accepted |
+| [0007](0007-button-appearance-config-and-icon-identities.md) | Versionierte Button-Gestaltung mit dauerhaften Icon-Kennungen | accepted |
 
 ## Neue Entscheidungen dokumentieren
 
