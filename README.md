@@ -145,3 +145,8 @@ wird das Display schwarz, sowohl mit als auch ohne Abschlussnachricht. Die Nix-F
 ist auf diesem Mac mangels Nix nicht ausgewertet; der NixOS-/Sway-Hardwaretest steht aus.
 
 PySide6/Qt und die übrigen Abhängigkeiten behalten ihre jeweiligen Lizenzen.
+
+## Architekturentscheidungen
+
+Die Architekturentscheidungen einschließlich Alternativen, Folgen und Prüfstand
+sind unter [docs/adr](docs/adr/README.md) dokumentiert.
