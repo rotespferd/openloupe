@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QRect, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPen
 from PySide6.QtWidgets import (
     QColorDialog,
@@ -21,6 +21,32 @@ from PySide6.QtWidgets import (
 
 from .config import ConfigError, normalize_color, save_config
 from .device import DeviceWorker
+
+
+class DeckGridLayout(QGridLayout):
+    """Center the Live S controls in a grid with square touch-button cells."""
+
+    def setGeometry(self, rect):
+        margins = self.contentsMargins()
+        available = rect.marginsRemoved(margins)
+        control_width = sum(
+            max(self.itemAtPosition(row, column).sizeHint().width() for row in range(3))
+            for column in (0, 6)
+        )
+        horizontal_gaps = 6 * self.horizontalSpacing()
+        vertical_gaps = 2 * self.verticalSpacing()
+        side = max(
+            0,
+            min(
+                (available.width() - control_width - horizontal_gaps) // 5,
+                (available.height() - vertical_gaps) // 3,
+            ),
+        )
+        width = control_width + 5 * side + horizontal_gaps + margins.left() + margins.right()
+        height = 3 * side + vertical_gaps + margins.top() + margins.bottom()
+        bounds = QRect(0, 0, width, height)
+        bounds.moveCenter(rect.center())
+        super().setGeometry(bounds)
 
 
 class ControlPlaceholder(QWidget):
@@ -103,7 +129,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.connection)
 
         deck = QGroupBox("Touchfläche anklicken, um die Farbe zu ändern")
-        grid = QGridLayout(deck)
+        grid = DeckGridLayout(deck)
         grid.setContentsMargins(16, 20, 16, 16)
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(10)

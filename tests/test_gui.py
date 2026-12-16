@@ -1,3 +1,5 @@
+from itertools import pairwise
+
 import pytest
 from PySide6.QtWidgets import QColorDialog
 
@@ -47,3 +49,25 @@ def test_old_ack_does_not_claim_latest_colors_synced(window):
     assert "bestätigt" in window.transfer.text()
     window.device_status("Offline")
     assert "ausstehend" in window.transfer.text()
+
+
+def test_touch_buttons_remain_square_when_window_is_resized(window, app):
+    window.show()
+    sizes = []
+    for width, height in [(1200, 600), (800, 1000), (760, 580), (1000, 800)]:
+        window.resize(width, height)
+        app.processEvents()
+        dimensions = {(button.width(), button.height()) for button in window.buttons}
+        assert len(dimensions) == 1
+        side, other_side = dimensions.pop()
+        assert side == other_side
+        sizes.append(side)
+        for row in range(3):
+            buttons = window.buttons[row * 5 : row * 5 + 5]
+            assert len({button.y() for button in buttons}) == 1
+            assert all(left.geometry().right() < right.x() for left, right in pairwise(buttons))
+        for column in range(5):
+            buttons = window.buttons[column::5]
+            assert len({button.x() for button in buttons}) == 1
+            assert all(top.geometry().bottom() < bottom.y() for top, bottom in pairwise(buttons))
+    assert len(set(sizes)) > 1
