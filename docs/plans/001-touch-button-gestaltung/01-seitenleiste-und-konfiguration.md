@@ -139,3 +139,51 @@ Icon-Katalog und vollständige Seitenleiste in 001-03. Keine Aktionen auf Touch-
 Die Mindestbreite wächst durch die Seitenleiste; das Deck darf bei kleinen
 Fenstern nicht kollabieren. Nach der ersten Änderung ist v2 für alte Programmversionen
 nicht lesbar. Dies muss in der README ausdrücklich stehen.
+
+
+## Abnahmestand am 2026-12-16
+
+Die Umsetzungsschritte sind implementiert und committet. Der Status bleibt
+`in-arbeit`, weil die unten genannten manuellen Plattformprüfungen noch fehlen.
+
+| Kriterium | Nachweis | Ergebnis |
+| --- | --- | --- |
+| A11 | `test_v1_import_keeps_positions_and_never_writes`, `test_existing_v1_is_unchanged_until_edit_and_preserves_positions` | Erfüllt: 15 Farben positionsgleich importiert, Text und Icon leer; unveränderte Datei bytegleich, v2 erst nach Bearbeitung. |
+| AK14 | Dieselben Tests prüfen auch die 15 Hintergrundfarben am Worker; `test_full_frame_maps_each_key_and_blacks_margins` prüft die unveränderte Geräte-Rasterung. | Automatisch erfüllt; keine erneute Sichtprüfung am realen Gerät durchgeführt. |
+
+Ausgeführte Prüfungen (jeweils über RTK):
+
+- `uv run pytest`: 57 erfolgreich; Ausgangsstand: 27 erfolgreich, keine Altfehler.
+- `uv run ruff check .`: erfolgreich.
+- `uv run ruff format --check` für geänderte Python-Dateien außer dem unverändert
+  formatierten `app.py`: erfolgreich.
+- `QT_QPA_PLATFORM=cocoa uv run pytest tests/test_gui.py`: alle 12 GUI-Tests
+  erfolgreich, offline ohne echte Geräteerkennung. In der Sandbox scheiterte
+  Cocoa zunächst an „no screens available“; außerhalb erfolgreich.
+- `uv build --out-dir /private/tmp/openloupe-dist`: Wheel und Quelldistribution
+  erfolgreich gebaut. Der erste Versuch scheiterte am gesperrten DNS der Sandbox;
+  nach Freigabe des Build-Abhängigkeitsdownloads erfolgreich.
+- Kleine Fenstergröße anhand einer Offscreen-Aufnahme geprüft: unter dieser
+  Qt-Konfiguration Mindestgröße 819 × 512, Touchflächen mindestens 76 × 76,
+  rechte Seitenleiste vollständig sichtbar und vom Deck getrennt.
+- Gesamtdiff gegen `main` geprüft, `git diff --check` erfolgreich.
+
+Noch offen:
+
+- Manuelle Bedienprüfung unter macOS: Farbdialog einschließlich Live-Vorschau,
+  Abbrechen, Auswahlwechsel, HEX-Eingabe und kleine Fenstergröße. Die erfolgreichen
+  Cocoa-Tests ersetzen diese menschliche Bedienprüfung nicht.
+- NixOS/Sway: `nix build`, Start über `nix run .` und dieselbe Bedienprüfung.
+  Beide Nix-Befehle wurden versucht; auf diesem Mac ist `nix` nicht installiert.
+
+Abweichungen und Abwägungen:
+
+- Die bestehenden Deck-Widgets liegen unverändert in `src/openloupe/deck.py`,
+  damit `gui.py` auf Fenster, Auswahl und Bearbeitung beschränkt bleibt.
+  Der Lesehinweis in 001-02 ist angepasst; die zugesagten Mutationsschnittstellen
+  bleiben wie geplant.
+- ADR-0007 deckt Datenmodell, Migration und dauerhafte Icon-Kennungen bereits ab.
+  Kein neuer ADR erforderlich; dessen Nachweisabschnitt wurde aktualisiert.
+- Kein Remote eingerichtet: Branch von lokalem `main` bei `f2ad47e` angelegt.
+- Commits mit ausdrücklicher Nutzerfreigabe unsigniert; Git-Signaturkonfiguration
+  unverändert. Kein Push oder Merge.
