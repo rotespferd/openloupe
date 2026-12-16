@@ -1,5 +1,6 @@
 """Native Qt widgets; only the colored touch keys and control silhouettes are painted."""
 
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QRect, QSize, Qt, QTimer, QUrl
@@ -19,7 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .config import ConfigError, normalize_color, save_config
+from .config import ButtonAppearance, ConfigError, normalize_color, save_config, validate_buttons
 from .device import DeviceWorker
 
 
@@ -101,10 +102,10 @@ class TouchButton(QPushButton):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, config_path: Path, colors: tuple[str, ...]):
+    def __init__(self, config_path: Path, buttons: tuple[ButtonAppearance, ...]):
         super().__init__()
         self.config_path = config_path
-        self.colors = colors
+        self.buttons_config = validate_buttons(buttons)
         self.selected = 0
         self.revision = 0
         self.dirty = not config_path.exists()
@@ -137,7 +138,7 @@ class MainWindow(QMainWindow):
         grid.addWidget(ControlPlaceholder(True, "Drehregler Mitte links"), 1, 0)
         grid.addWidget(ControlPlaceholder(False, "Taste links"), 2, 0)
         self.buttons = []
-        for index, color in enumerate(colors):
+        for index, color in enumerate(self.colors):
             button = TouchButton(index)
             button.set_color(color)
             button.clicked.connect(lambda checked=False, i=index: self.open_picker(i))
@@ -155,7 +156,7 @@ class MainWindow(QMainWindow):
         editor.addWidget(self.selection)
         editor.addStretch()
         editor.addWidget(QLabel("HEX:"))
-        self.hex = QLineEdit(colors[0])
+        self.hex = QLineEdit(self.colors[0])
         self.hex.setMaxLength(7)
         self.hex.setMaximumWidth(110)
         self.hex.setAccessibleName("Farbe als HEX-Wert #RRGGBB")
@@ -187,7 +188,7 @@ class MainWindow(QMainWindow):
         self.save_timer.setSingleShot(True)
         self.save_timer.setInterval(150)
         self.save_timer.timeout.connect(self.persist)
-        self.worker = DeviceWorker(colors, self)
+        self.worker = DeviceWorker(self.colors, self)
         self.worker.status_changed.connect(self.device_status)
         self.worker.synchronized.connect(self.synchronized)
         self.worker.start()
@@ -230,12 +231,24 @@ class MainWindow(QMainWindow):
         self.hex.setText(self.colors[self.selected])
 
     def set_color(self, index: int, color: str, update_hex: bool = True):
-        color = normalize_color(color)
-        if self.colors[index] == color:
+        self.set_button(
+            index,
+            replace(self.buttons_config[index], background=normalize_color(color)),
+            update_hex=update_hex,
+        )
+
+    @property
+    def colors(self) -> tuple[str, ...]:
+        return tuple(button.background for button in self.buttons_config)
+
+    def set_button(self, index: int, appearance: ButtonAppearance, update_hex: bool = True):
+        buttons = list(self.buttons_config)
+        buttons[index] = appearance
+        updated = validate_buttons(buttons)
+        if updated == self.buttons_config:
             return
-        colors = list(self.colors)
-        colors[index] = color
-        self.colors = tuple(colors)
+        self.buttons_config = updated
+        color = updated[index].background
         self.buttons[index].set_color(color)
         if index == self.selected and update_hex:
             self.hex.setText(color)
@@ -249,7 +262,7 @@ class MainWindow(QMainWindow):
     def persist(self) -> bool:
         try:
             if self.dirty:
-                save_config(self.config_path, self.colors)
+                save_config(self.config_path, self.buttons_config)
             self.dirty = False
             self.saved.setText("Konfiguration lokal gespeichert")
             self.saved.setToolTip(str(self.config_path))

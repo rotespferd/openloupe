@@ -1,7 +1,7 @@
 ---
 id: 001-01
 title: Farben in der Seitenleiste bearbeiten und Konfiguration erweitern
-status: bereit
+status: in-arbeit
 depends_on: []                # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/001-touch-button-gestaltung.md

@@ -17,7 +17,7 @@ def main() -> int:
     app.setOrganizationName("OpenLoupe")
     path = (args.config or default_config_path()).expanduser().resolve()
     try:
-        colors = load_config(path)
+        buttons = load_config(path)
     except (OSError, ConfigError) as error:
         QMessageBox.critical(
             None,
@@ -25,6 +25,6 @@ def main() -> int:
             f"{error}\n\nDie vorhandene Datei wurde nicht verändert.",
         )
         return 1
-    window = MainWindow(path, colors)
+    window = MainWindow(path, buttons)
     window.show()
     return app.exec()
