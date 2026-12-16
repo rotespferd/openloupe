@@ -1,0 +1,4 @@
+interface:
+  display_name: "ADR-Erstellung"
+  short_description: "Maßgebliche Entscheidungen abwägen und ADRs gezielt pflegen"
+  default_prompt: "Nutze $adr-authoring, um zu prüfen, ob diese Entscheidung einen neuen ADR, die Pflege eines bestehenden ADR oder keinen ADR rechtfertigt."

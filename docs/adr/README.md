@@ -32,9 +32,14 @@ Entwürfe beginnen mit `proposed`. Nach einer Entscheidung wird der Status auf
 Entscheidung eine bestehende, bleibt der alte ADR erhalten und verweist mit
 `superseded by ADR-XXXX` auf seinen Nachfolger. Beide ADRs werden miteinander verlinkt.
 
-Ein ADR erfasst eine Entscheidung, deren spätere Änderung relevante Auswirkungen
-auf Struktur, Abhängigkeiten, Datenhaltung, Betrieb oder Plattformunterstützung hat.
+Ein neuer ADR ist für Entscheidungen mit erheblichen, konkret benennbaren Kosten
+einer späteren Umkehr vorgesehen, etwa durch Datenmigrationen, stabile Schnittstellen
+oder umfangreiche Umbauten. Prüfe zuerst, ob ein vorhandener ADR genügt oder eine
+leicht umkehrbare Änderung besser im Code, README oder Commit erklärt wird.
+Die Bezeichnung „Architektur“ allein rechtfertigt keinen neuen Record.
 Einzelne Widget-Abmessungen, Farben und Polling-Intervalle bleiben Implementierungsdetails.
+Die Abwägung und Erstellung unterstützt der lokale Skill
+[adr-authoring](../../.agents/skills/adr-authoring/SKILL.md) einschließlich Template.
 
 ## Bewusst noch ohne eigene ADRs
 
