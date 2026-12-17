@@ -5,8 +5,9 @@ Ein kleiner Open-Source-Prototyp zur Gestaltung statischer Touch-Buttons auf dem
 
 Die GUI zeigt 15 Touchflächen in drei Zeilen und fünf Spalten, links zwei Drehregler
 und eine Taste, rechts drei Tasten. Anklicken wählt eine Touchfläche aus; rechts
-zeigt die Seitenleiste Hintergrundfarbe, Text und Vordergrundfarbe. Für Farben gibt
-es HEX-Eingaben und einen Farbwähler (auf macOS den Systemdialog, unter Linux je
+zeigt die Seitenleiste Hintergrundfarbe, Text, Icon, Vordergrundfarbe und
+Textposition. Bei wenig Fensterhöhe lässt sich die Seitenleiste scrollen. Für Farben
+gibt es HEX-Eingaben und einen Farbwähler (auf macOS den Systemdialog, unter Linux je
 nach Qt-Plattformintegration). Gültige Änderungen werden sofort übertragen und
 automatisch lokal gespeichert. „Abbrechen“ im Farbdialog stellt die ursprüngliche
 Farbe wieder her. Auch der Wechsel zu einer anderen Touchfläche verwirft den
@@ -29,7 +30,23 @@ Vorschau ändert den Umbruch nicht. Die Vorschau zeichnet die Schriftkonturen in
 Bildschirmauflösung, damit sie auch auf Retina-Displays scharf bleiben. Auswahl-
 und Fokusrahmen bleiben auf die GUI begrenzt.
 Nummern und Positionen stehen im Tooltip und in der zugänglichen Beschreibung.
-Icons und ihre Kombination mit Text folgen im nächsten Schritt.
+Text und Icon sind unabhängig optional. „Icon auswählen …“ öffnet den offline
+verfügbaren Browser mit **1.512 Phosphor-Bold-Symbolen (2.1.1)** und
+**3.478 Simple-Icons-Logos (16.41.0)**. „Alle“, „Symbole“ und „Marken“ filtern
+beide Kataloge; die gemeinsame Suche findet englische Namen und mitgelieferte
+Tags beziehungsweise Aliase. Groß-/Kleinschreibung, Bindestriche und Unterstriche
+spielen bei der Suche keine Rolle. Alle Suchwörter müssen vorkommen. Eine leere
+Suche zeigt den gewählten Katalog vollständig; fehlende Treffer werden gemeldet.
+Erst „Auswählen“ oder das Aktivieren eines Eintrags ändert die Zuweisung.
+„Abbrechen“ lässt sie bestehen, „Icon entfernen“ erhält Text und Farben.
+
+Ein Icon allein füllt proportional die 78×78-Innenfläche. Mit Text nutzt es eine
+40×40-Fläche; der Text steht wahlweise darüber oder darunter mit 4 Pixeln Abstand
+und höchstens 34 Pixeln Höhe. Beide verwenden dieselbe Vordergrundfarbe, auch
+Markenlogos werden einfarbig dargestellt. Die Vorschau und das Gerät verwenden
+denselben Aufbau. Alle Katalogdaten und SVGs gehören zur Installation; Start,
+Bearbeitung und Build benötigen keine Internetverbindung für Icons.
+Nicht im mitgelieferten Stand vorhandene Logos können nicht importiert werden.
 Drehregler, physische Tasten und Touch-Eingaben lösen
 keine Aktionen aus; ihre RGB-Beleuchtung wird nicht verändert. Es gibt keine
 Animationen, Profile, Hintergrunddienste oder Funktionszuweisungen.
@@ -119,9 +136,11 @@ Felder sind Pflichtfelder; zusätzliche Felder werden abgewiesen. Farben werden 
 `icon: null` für kein Icon. Icon-Kennungen haben die Form `phosphor:<name>` oder
 `simple-icons:<name>` mit Kleinbuchstaben, Ziffern und Bindestrichen. Text bleibt
 wörtlich einschließlich Leerraum erhalten; `text_position` ist `above` oder `below`.
-Icon-Bearbeitung und -Darstellung sowie die kombinierte Textposition folgen im
-nächsten Schritt. Bereits gespeicherte Kennungen und Positionen bleiben erhalten;
-sie beeinflussen die Textdarstellung in diesem Stand noch nicht.
+Die sechs Simple-Icons-Slugs mit Unterstrich werden in OpenLoupe-Kennungen mit
+Bindestrich geschrieben, etwa `simple-icons:backstage-casting`; die originalen
+Upstream-Slugs stehen im Ressourcen-Katalog. Unbekannte oder nicht mehr verfügbare
+Kennungen bleiben gespeichert. Die Seitenleiste meldet das fehlende Icon; Text
+und Hintergrund bleiben sichtbar. Ein anderes Icon wird nur ausdrücklich gewählt.
 
 Bisherige Version-1-Dateien mit `colors` werden beim Laden verlustfrei übernommen:
 Reihenfolge und alle 15 Farben bleiben gleich, Text und Icon zunächst leer.
@@ -180,10 +199,22 @@ uv run ruff check .
 Für GUI-Tests ohne Bildschirm: `QT_QPA_PLATFORM=offscreen uv run pytest`.
 Die Tests verwenden simulierte serielle Antworten und ändern kein echtes Gerät.
 Hardwaretests erfordern zusätzlich eine Sichtprüfung der 15 Positionen, Farben,
-Texte und Umbrüche. Die Tests für Text-Rasterung, Kontrast, Overflow, gemeinsame
-Vorschau-/Gerätebytes und Reconnect verwenden simulierte Geräte. Die Textdarstellung
-und Lesbarkeit bei 10 Pixeln sind am Live S unter macOS und NixOS/Sway noch manuell
-zu prüfen; frühere Farbtests belegen diese neue Darstellung nicht.
+Texte, Icons, Textpositionen und Umbrüche. Die Tests für Rasterung, Kontrast,
+Overflow, Browser, gemeinsame Vorschau-/Gerätebytes und Reconnect verwenden
+simulierte Geräte. Alle 4.990 SVGs werden auf Gültigkeit und Prüfsummen geprüft.
+Die Text-/Icon-Darstellung, Bold-Lesbarkeit und Schriftuntergrenze bei 10 Pixeln
+sind am Live S unter macOS und NixOS/Sway noch manuell zu prüfen; frühere Farbtests
+belegen diese neue Darstellung nicht. Nix-Build und Sway-Bedienung stehen ebenfalls aus.
+
+Icon-Ressourcen bewusst aktualisieren: Die in
+`src/openloupe/resources/icons/manifest.json` verzeichneten npm-Archive lokal
+bereitstellen und `uv run python scripts/import_icons.py phosphor.tgz simple-icons.tgz`
+ausführen. Das Skript prüft feste SHA-256-Werte und benötigt nur für Phosphors
+Metadatenexport ein funktionierendes Node. Node ist keine Anwendungs- oder
+Build-Abhängigkeit. Bei einer Aktualisierung Versionen, Prüfsummen und dauerhafte
+Kennungen einschließlich erforderlicher Alias-Zuordnungen prüfen. Die vollständigen
+Upstream-Metadaten einschließlich vorhandener einzelner Logo-Lizenzen und Quellen
+bleiben im Katalog erhalten; siehe [Fremdhinweise](THIRD_PARTY_NOTICES.md).
 
 Am angeschlossenen Live S unter macOS geprüft: Geräteerkennung, Handshake,
 Firmware-Abfrage (0.1.4), bestätigte Übertragung des 15-Farben-Testbilds und

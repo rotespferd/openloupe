@@ -1,13 +1,24 @@
+import pytest
+
 from openloupe import protocol
 from openloupe.config import ButtonAppearance
 from openloupe.device import DeviceWorker
+from openloupe.icons import IconCatalog
 from openloupe.rendering import render_button
 
 
-def test_changes_during_upload_coalesce_to_latest_revision(monkeypatch, app):
+@pytest.mark.parametrize("with_icon", [False, True])
+def test_changes_during_upload_coalesce_to_latest_revision(monkeypatch, app, with_icon):
     initial = (render_button(ButtonAppearance(text="Alt")).rgb565,) * 15
     worker = DeviceWorker(initial)
-    latest = (render_button(ButtonAppearance(text="Neu")).rgb565,) * 15
+    latest = (
+        render_button(
+            ButtonAppearance(
+                text="Alt" if with_icon else "Neu", icon="phosphor:house" if with_icon else None
+            ),
+            IconCatalog().svg("phosphor:house"),
+        ).rgb565,
+    ) * 15
     drawn = []
     closed = []
     acknowledgements = []
@@ -44,10 +55,18 @@ def test_changes_during_upload_coalesce_to_latest_revision(monkeypatch, app):
     assert closed == [True]
 
 
-def test_reconnect_resends_full_latest_configuration(monkeypatch, app):
+@pytest.mark.parametrize("with_icon", [False, True])
+def test_reconnect_resends_full_latest_configuration(monkeypatch, app, with_icon):
     initial = (render_button(ButtonAppearance(text="Alt")).rgb565,) * 15
     worker = DeviceWorker(initial)
-    latest = (render_button(ButtonAppearance(text="Neu")).rgb565,) * 15
+    latest = (
+        render_button(
+            ButtonAppearance(
+                text="Alt" if with_icon else "Neu", icon="phosphor:house" if with_icon else None
+            ),
+            IconCatalog().svg("phosphor:house"),
+        ).rgb565,
+    ) * 15
     attempts, closed, drawn = [], [], []
 
     class Device:
@@ -77,10 +96,18 @@ def test_reconnect_resends_full_latest_configuration(monkeypatch, app):
     assert drawn == [(latest, None)]
 
 
-def test_disconnect_during_update_reconnects_with_full_latest_tiles(monkeypatch, app):
+@pytest.mark.parametrize("with_icon", [False, True])
+def test_disconnect_during_update_reconnects_with_full_latest_tiles(monkeypatch, app, with_icon):
     initial = (render_button(ButtonAppearance(text="Alt")).rgb565,) * 15
     intermediate = (render_button(ButtonAppearance(text="Zwischenstand")).rgb565,) * 15
-    latest = (render_button(ButtonAppearance(text="Neu")).rgb565,) * 15
+    latest = (
+        render_button(
+            ButtonAppearance(
+                text="Alt" if with_icon else "Neu", icon="phosphor:house" if with_icon else None
+            ),
+            IconCatalog().svg("phosphor:house"),
+        ).rgb565,
+    ) * 15
     worker = DeviceWorker(initial)
     drawn, acknowledgements, closed = [], [], []
     worker.synchronized.connect(acknowledgements.append)

@@ -21,7 +21,7 @@
             build-system = [ py.hatchling ];
             dependencies = [ py.pyside6 py.platformdirs py.pyserial ];
             nativeBuildInputs = [ pkgs.qt6.wrapQtAppsHook ];
-            buildInputs = [ pkgs.qt6.qtbase ]
+            buildInputs = [ pkgs.qt6.qtbase pkgs.qt6.qtsvg ]
               ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ pkgs.qt6.qtwayland ];
             dontWrapQtApps = true;
             preFixup = ''
@@ -52,7 +52,7 @@
           python = pkgs.python3.withPackages (py: [
             py.pyside6 py.platformdirs py.pyserial py.pytest
           ]);
-          qtPackages = [ pkgs.qt6.qtbase ]
+          qtPackages = [ pkgs.qt6.qtbase pkgs.qt6.qtsvg ]
             ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ pkgs.qt6.qtwayland ];
         in {
           default = pkgs.mkShell {

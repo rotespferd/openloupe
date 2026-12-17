@@ -225,8 +225,8 @@ def test_hex_typing_saves_automatically_after_valid_input(window):
 def test_preview_and_worker_share_single_render_output(window, monkeypatch):
     calls, sent = [], []
 
-    def render(appearance):
-        result = render_button(appearance)
+    def render(appearance, icon_svg=None):
+        result = render_button(appearance, icon_svg)
         calls.append(result)
         return result
 
