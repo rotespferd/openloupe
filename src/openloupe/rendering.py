@@ -15,6 +15,7 @@ from PySide6.QtGui import (
 )
 
 from .config import ButtonAppearance
+from .svg import paint_icon, svg_renderer
 
 SIDE = 90
 PADDING = 6
@@ -32,10 +33,19 @@ class RenderedButton:
     _appearance: ButtonAppearance
     _layouts: tuple[QTextLayout, ...]
     _height: float
+    icon_missing: bool = False
+    _icon_svg: bytes | None = None
 
     def paint_preview(self, painter: QPainter) -> None:
         """Draw the measured device layout at the painter's current resolution."""
-        _paint_content(painter, self._appearance, self._layouts, self._height, self.text_overflow)
+        _paint_content(
+            painter,
+            self._appearance,
+            self._layouts,
+            self._height,
+            self.text_overflow,
+            self._icon_svg,
+        )
 
 
 def foreground_color(appearance: ButtonAppearance) -> QColor:
@@ -48,7 +58,9 @@ def foreground_color(appearance: ButtonAppearance) -> QColor:
     return QColor("#000000" if luminance > 0.179 else "#FFFFFF")
 
 
-def _layout_text(text: str, font: QFont) -> tuple[list[QTextLayout], float, bool]:
+def _layout_text(
+    text: str, font: QFont, max_height: float = TEXT_SIDE
+) -> tuple[list[QTextLayout], float, bool]:
     """Keep the measured layouts for drawing; stop after the first overflowing line."""
     option = QTextOption()
     option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
@@ -61,7 +73,7 @@ def _layout_text(text: str, font: QFont) -> tuple[list[QTextLayout], float, bool
         layouts.append(layout)
         if not paragraph:
             height += QFontMetricsF(font).height()
-            if height > TEXT_SIDE:
+            if height > max_height:
                 return layouts, height, True
             continue
         layout.beginLayout()
@@ -72,7 +84,7 @@ def _layout_text(text: str, font: QFont) -> tuple[list[QTextLayout], float, bool
             # Qt offsets count UTF-16 units; Python offsets count Unicode characters.
             boundary = len(utf16[: (line.textStart() + line.textLength()) * 2].decode("utf-16-le"))
             splits_short_word = _splits_short_word(paragraph, boundary)
-            if height > TEXT_SIDE or line.naturalTextWidth() > TEXT_SIDE or splits_short_word:
+            if height > max_height or line.naturalTextWidth() > TEXT_SIDE or splits_short_word:
                 layout.endLayout()
                 return layouts, height, True
         layout.endLayout()
@@ -102,7 +114,9 @@ def _rgb565(image: QImage) -> bytes:
     return bytes(pixels)
 
 
-def render_button(appearance: ButtonAppearance) -> RenderedButton:
+def render_button(appearance: ButtonAppearance, icon_svg: bytes | None = None) -> RenderedButton:
+    has_icon = appearance.icon is not None and svg_renderer(icon_svg) is not None
+    icon_svg = icon_svg if has_icon else None
     image = QImage(SIDE, SIDE, QImage.Format.Format_RGB32)
     image.setDevicePixelRatio(1)
     overflow = False
@@ -113,13 +127,25 @@ def render_button(appearance: ButtonAppearance) -> RenderedButton:
         font.setWeight(QFont.Weight.DemiBold)
         for size in range(MAX_FONT_SIZE, MIN_FONT_SIZE - 1, -1):
             font.setPixelSize(size)
-            layouts, height, overflow = _layout_text(appearance.text, font)
+            if has_icon:
+                layouts, height, overflow = _layout_text(appearance.text, font, 34)
+            else:
+                layouts, height, overflow = _layout_text(appearance.text, font)
             if not overflow:
                 break
     painter = QPainter(image)
-    _paint_content(painter, appearance, tuple(layouts), height, overflow)
+    _paint_content(painter, appearance, tuple(layouts), height, overflow, icon_svg)
     painter.end()
-    return RenderedButton(image, _rgb565(image), overflow, appearance, tuple(layouts), height)
+    return RenderedButton(
+        image,
+        _rgb565(image),
+        overflow,
+        appearance,
+        tuple(layouts),
+        height,
+        appearance.icon is not None and not has_icon,
+        icon_svg,
+    )
 
 
 def _paint_content(
@@ -128,13 +154,33 @@ def _paint_content(
     layouts: tuple[QTextLayout, ...],
     height: float,
     overflow: bool,
+    icon_svg: bytes | None = None,
 ) -> None:
     painter.save()
     painter.fillRect(QRectF(0, 0, SIDE, SIDE), QColor(appearance.background))
     painter.setPen(foreground_color(appearance))
     painter.setClipRect(QRectF(PADDING, PADDING, TEXT_SIDE, TEXT_SIDE))
     # Overflow starts at the top so even an excessively long text has visible content.
-    origin = QPointF(PADDING, PADDING if overflow else PADDING + (TEXT_SIDE - height) / 2)
+    text_top = PADDING if overflow else PADDING + (TEXT_SIDE - height) / 2
+    text_height = TEXT_SIDE
+    if icon_svg is not None:
+        icon_side, icon_top = TEXT_SIDE, PADDING
+        if layouts:
+            icon_side = 40
+            text_height = min(height, 34)
+            group_top = (SIDE - icon_side - 4 - text_height) / 2
+            if appearance.text_position == "above":
+                text_top, icon_top = group_top, group_top + text_height + 4
+            else:
+                icon_top, text_top = group_top, group_top + icon_side + 4
+        paint_icon(
+            painter,
+            icon_svg,
+            QRectF((SIDE - icon_side) / 2, icon_top, icon_side, icon_side),
+            foreground_color(appearance),
+        )
+    painter.setClipRect(QRectF(PADDING, text_top, TEXT_SIDE, text_height))
+    origin = QPointF(PADDING, text_top)
     for layout in layouts:
         layout.draw(painter, origin)
     painter.restore()
