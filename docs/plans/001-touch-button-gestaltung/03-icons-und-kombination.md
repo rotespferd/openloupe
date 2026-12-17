@@ -214,3 +214,63 @@ unterscheidet Projektlizenz und Lizenzen einzelner Icons.
 [QSvgRenderer](https://doc.qt.io/qt-6/qsvgrenderer.html) ist die vorhandene Qt-basierte
 Grundlage. Die verwendeten Funktionen müssen mit der Mindestversion PySide6 6.8
 funktionieren, auch wenn die aktuelle Dokumentation neuer ist.
+
+## Umsetzungs- und Abnahmestand (2026-12-17)
+
+Implementierung auf `feat/001-03-icons-und-kombination`, ausgehend vom lokalen
+`main` bei `2c3a206`. Kein Remote konfiguriert; ein Abgleich war nicht möglich.
+Alle Codeblöcke sind ohne Signatur committet. Der Status bleibt `in-arbeit`,
+weil die unten genannten realen Plattform- und Hardwareprüfungen fehlen.
+
+| Covers | Nachweis | Stand |
+| --- | --- | --- |
+| A1 | `test_icon_gui.py`: Auswahl, isolierte Änderungen und signalblockierte Felder | automatisch erfüllt |
+| A2 | `test_four_content_combinations_and_independent_removal` | automatisch erfüllt |
+| A5 | `test_icon_alone_uses_complete_proportional_inner_area`: quadratisch, quer, hoch | automatisch erfüllt |
+| A6 | `test_combination_is_centered_separated_and_smaller`: beide Positionen | automatisch erfüllt |
+| A7 | `test_icon_and_text_share_manual_and_automatic_color` und GUI-Farbbedienung | automatisch erfüllt |
+| A8 | `test_icon_picker.py`: Filter, Namen/Keywords, leere/erfolglose Suche, Bestätigung | automatisch erfüllt |
+| A9 | `test_complete_offline_restart_and_simulated_device_output`, Worker-Tests | automatisch erfüllt; Sichtprüfung offen |
+| A10 | Offline-Neustarttest, Speicherfehler, Reconnect mit Icon-Änderung | automatisch erfüllt |
+| AK1 | Auswahl ohne Farbdialog; Wechsel verändert keine Revision | automatisch erfüllt |
+| AK2 | Vier Inhaltskombinationen; unabhängiges Entfernen | automatisch erfüllt |
+| AK6 | Proportionen und maximale 78×78-Innenfläche anhand sichtbarer Pixel | automatisch erfüllt; Live S offen |
+| AK7 | 40×40-Icon, Abstand, Zentrierung, beide Textpositionen und Overflow | automatisch erfüllt; Live S offen |
+| AK8 | Automatik, manuelle gemeinsame Farbe, Hintergrundwechsel, Rückkehr zur Automatik | automatisch erfüllt |
+| AK9 | 1.512 Phosphor-Bold- und 3.478 Simple-Icons-Einträge gegen Manifest geprüft | automatisch erfüllt |
+| AK10 | Suche/Filter ohne Zuweisung; nur explizite Bestätigung verändert das Icon | automatisch erfüllt |
+| AK11 | Gemeinsames Renderresultat für Vorschau und simulierten Gerätetransport | automatisch erfüllt; realer Live S offen |
+| AK12 | Gesamte Gestaltung offline ändern, automatisch speichern, neu laden und senden | automatisch erfüllt; Hardware-Sichtprüfung offen |
+| AK13 | Änderungen während Upload/Reconnect; alte Bestätigungen und Speicherfehler getrennt | automatisch erfüllt; realer Reconnect offen |
+
+Prüfstand:
+
+- Ausgangsstand: 98 Tests und Ruff erfolgreich, keine beobachteten Altfehler.
+- Endstand: 126 Tests, `uv run ruff check .` und `uv build` erfolgreich.
+- Auch mit Python 3.11.9 und der Mindestversion PySide6 6.8.0.2 bestehen alle
+  126 Tests.
+- Alle 4.990 SVGs sind gültig; Dateiprüfsummen, Quellen, Lizenzhinweise und
+  Eintragszahlen geprüft. Wiederholter Import erzeugt dieselben Ressourcen.
+- Wheel und Quelldistribution enthalten jeweils alle 4.990 SVGs; das Importskript
+  liegt in der Quelldistribution. Hatchlings bestehende Paketdatenerfassung genügt.
+- Wheel offline in frischer Umgebung installiert; außerhalb des Checkouts mit
+  gesperrtem Netzwerk beide Browserfilter geöffnet und SVGs/Lizenzen geladen.
+  Gemessen mit Qt 6.12: ca. 0,22 Sekunden bis zur ersten Darstellung,
+  25 erzeugte Vorschaubilder. Synthetischer 10.000-Einträge-Test prüft bedarfsweises
+  Zeichnen und die Cachegrenze von 256 Bildern.
+- `nix build` und `nix run .` versucht: `nix: command not found`. QtSvg ist in
+  Paket und Entwicklungsshell ergänzt; die tatsächliche Nix-Auswertung fehlt.
+- Offen: native Offline-Bedienung unter macOS und NixOS/Sway sowie Sichtprüfung
+  am Live S für alle vier Kombinationen, beide Positionen, Farben, Neustart,
+  Reconnect, Bold-Lesbarkeit und Schriftuntergrenze.
+
+Kleine Abweichungen/Entscheidungen:
+
+- Sechs Simple-Icons-Slugs enthalten Unterstriche. OpenLoupe verwendet für diese
+  IDs Bindestriche gemäß bestehender v2-Validierung; der originale Slug bleibt
+  in den Upstream-Metadaten. Keine Änderung des persistenten Schemas.
+- Die Seitenleiste ist scrollbar, damit alle Felder auch bei kleinen Fenstern
+  zugänglich bleiben. Neue Icon-Bedienung liegt in `icon_editor.py`.
+- SVG-Masken liegen in `svg.py` und werden von Browser und Button-Rasterung genutzt.
+- Kein neuer ADR erforderlich: bestehende Modulgrenzen und Laufzeit bleiben
+  erhalten, die dauerhaften Kennungen deckt ADR-0007 ab.
