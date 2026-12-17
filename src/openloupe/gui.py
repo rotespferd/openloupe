@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -21,6 +22,8 @@ from PySide6.QtWidgets import (
 from .config import ButtonAppearance, ConfigError, normalize_color, save_config, validate_buttons
 from .deck import ControlPlaceholder, DeckGridLayout, TouchButton
 from .device import DeviceWorker
+from .icon_editor import ButtonIconEditor
+from .icons import IconCatalog
 from .rendering import render_button
 from .text_editor import ButtonTextEditor
 
@@ -30,7 +33,11 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.config_path = config_path
         self.buttons_config = validate_buttons(buttons)
-        self.rendered = tuple(render_button(button) for button in self.buttons_config)
+        self.icon_catalog = IconCatalog()
+        self.rendered = tuple(
+            render_button(button, self.icon_catalog.svg(button.icon))
+            for button in self.buttons_config
+        )
         self.tiles = tuple(button.rgb565 for button in self.rendered)
         self.selected = 0
         self.revision = 0
@@ -82,7 +89,14 @@ class MainWindow(QMainWindow):
         self.sidebar = QGroupBox("Gestaltung")
         self.sidebar.setMaximumWidth(250)
         content.addWidget(self.sidebar)
-        editor = QVBoxLayout(self.sidebar)
+        sidebar_layout = QVBoxLayout(self.sidebar)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        sidebar_layout.addWidget(scroll)
+        controls = QWidget()
+        scroll.setWidget(controls)
+        editor = QVBoxLayout(controls)
         self.selection = QLabel("Touchfläche 1")
         editor.addWidget(self.selection)
         editor.addWidget(QLabel("Hintergrundfarbe (HEX):"))
@@ -109,6 +123,19 @@ class MainWindow(QMainWindow):
         )
         editor.addWidget(self.text_editor)
         self.text_editor.show_button(0, self.buttons_config[0], self.rendered[0].text_overflow)
+        self.icon_editor = ButtonIconEditor(self.icon_catalog)
+        self.icon_editor.icon_edited.connect(
+            lambda index, icon: self.set_button(
+                index, replace(self.buttons_config[index], icon=icon)
+            )
+        )
+        self.icon_editor.position_edited.connect(
+            lambda index, position: self.set_button(
+                index, replace(self.buttons_config[index], text_position=position)
+            )
+        )
+        editor.addWidget(self.icon_editor)
+        self.icon_editor.show_button(0, self.buttons_config[0], self.rendered[0])
         editor.addStretch()
         self.buttons[0].setChecked(True)
 
@@ -149,6 +176,7 @@ class MainWindow(QMainWindow):
         self.text_editor.show_button(
             index, self.buttons_config[index], self.rendered[index].text_overflow
         )
+        self.icon_editor.show_button(index, self.buttons_config[index], self.rendered[index])
 
     def open_picker(self, index: int):
         self.select_key(index)
@@ -201,7 +229,7 @@ class MainWindow(QMainWindow):
         updated = validate_buttons(buttons)
         if updated == self.buttons_config:
             return
-        rendered = render_button(updated[index])
+        rendered = render_button(updated[index], self.icon_catalog.svg(updated[index].icon))
         self.buttons_config = updated
         self.rendered = self.rendered[:index] + (rendered,) + self.rendered[index + 1 :]
         self.tiles = self.tiles[:index] + (rendered.rgb565,) + self.tiles[index + 1 :]
@@ -211,6 +239,7 @@ class MainWindow(QMainWindow):
             if update_hex:
                 self.hex.setText(color)
             self.text_editor.show_button(index, updated[index], rendered.text_overflow)
+            self.icon_editor.show_button(index, updated[index], rendered)
         self.revision += 1
         self.dirty = True
         self.saved.setText("Speichere Konfiguration …")
@@ -244,6 +273,7 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.config_path.parent)))
 
     def closeEvent(self, event):
+        self.icon_editor.reject_picker()
         self.text_editor.reject_picker()
         if self.dialog is not None:
             self.dialog.reject()
