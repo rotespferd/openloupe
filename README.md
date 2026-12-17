@@ -24,8 +24,10 @@ eine manuelle Farbe bleibt bei Hintergrundänderungen erhalten. Einschalten stel
 die Automatik wieder her. Auch beim Vordergrund stellt „Abbrechen“ nur die beim
 Öffnen vorhandene Farbe wieder her.
 
-Vorschau und Gerät verwenden dasselbe 90×90-Pixel-Bild; eine größere Vorschau
-ändert den Umbruch nicht. Auswahl- und Fokusrahmen bleiben auf die GUI begrenzt.
+Vorschau und Gerät verwenden dasselbe Layout auf einer 90×90-Fläche; eine größere
+Vorschau ändert den Umbruch nicht. Die Vorschau zeichnet die Schriftkonturen in
+Bildschirmauflösung, damit sie auch auf Retina-Displays scharf bleiben. Auswahl-
+und Fokusrahmen bleiben auf die GUI begrenzt.
 Nummern und Positionen stehen im Tooltip und in der zugänglichen Beschreibung.
 Icons und ihre Kombination mit Text folgen im nächsten Schritt.
 Drehregler, physische Tasten und Touch-Eingaben lösen

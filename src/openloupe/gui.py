@@ -68,7 +68,7 @@ class MainWindow(QMainWindow):
         self.buttons = []
         for index, rendered in enumerate(self.rendered):
             button = TouchButton(index)
-            button.set_image(rendered.image)
+            button.set_content(rendered)
             button.clicked.connect(lambda checked=False, i=index: self.select_key(i))
             grid.addWidget(button, index // 5, index % 5 + 1)
             self.buttons.append(button)
@@ -206,7 +206,7 @@ class MainWindow(QMainWindow):
         self.rendered = self.rendered[:index] + (rendered,) + self.rendered[index + 1 :]
         self.tiles = self.tiles[:index] + (rendered.rgb565,) + self.tiles[index + 1 :]
         color = updated[index].background
-        self.buttons[index].set_image(rendered.image)
+        self.buttons[index].set_content(rendered)
         if index == self.selected:
             if update_hex:
                 self.hex.setText(color)

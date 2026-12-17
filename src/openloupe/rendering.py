@@ -29,6 +29,13 @@ class RenderedButton:
     image: QImage
     rgb565: bytes
     text_overflow: bool
+    _appearance: ButtonAppearance
+    _layouts: tuple[QTextLayout, ...]
+    _height: float
+
+    def paint_preview(self, painter: QPainter) -> None:
+        """Draw the measured device layout at the painter's current resolution."""
+        _paint_content(painter, self._appearance, self._layouts, self._height, self.text_overflow)
 
 
 def foreground_color(appearance: ButtonAppearance) -> QColor:
@@ -98,8 +105,9 @@ def _rgb565(image: QImage) -> bytes:
 def render_button(appearance: ButtonAppearance) -> RenderedButton:
     image = QImage(SIDE, SIDE, QImage.Format.Format_RGB32)
     image.setDevicePixelRatio(1)
-    image.fill(QColor(appearance.background))
     overflow = False
+    layouts = []
+    height = 0.0
     if appearance.text.strip():
         font = QFont(QGuiApplication.font())
         font.setWeight(QFont.Weight.DemiBold)
@@ -108,12 +116,25 @@ def render_button(appearance: ButtonAppearance) -> RenderedButton:
             layouts, height, overflow = _layout_text(appearance.text, font)
             if not overflow:
                 break
-        painter = QPainter(image)
-        painter.setPen(foreground_color(appearance))
-        painter.setClipRect(QRectF(PADDING, PADDING, TEXT_SIDE, TEXT_SIDE))
-        # Overflow starts at the top so even an excessively long text has visible content.
-        origin = QPointF(PADDING, PADDING if overflow else PADDING + (TEXT_SIDE - height) / 2)
-        for layout in layouts:
-            layout.draw(painter, origin)
-        painter.end()
-    return RenderedButton(image, _rgb565(image), overflow)
+    painter = QPainter(image)
+    _paint_content(painter, appearance, tuple(layouts), height, overflow)
+    painter.end()
+    return RenderedButton(image, _rgb565(image), overflow, appearance, tuple(layouts), height)
+
+
+def _paint_content(
+    painter: QPainter,
+    appearance: ButtonAppearance,
+    layouts: tuple[QTextLayout, ...],
+    height: float,
+    overflow: bool,
+) -> None:
+    painter.save()
+    painter.fillRect(QRectF(0, 0, SIDE, SIDE), QColor(appearance.background))
+    painter.setPen(foreground_color(appearance))
+    painter.setClipRect(QRectF(PADDING, PADDING, TEXT_SIDE, TEXT_SIDE))
+    # Overflow starts at the top so even an excessively long text has visible content.
+    origin = QPointF(PADDING, PADDING if overflow else PADDING + (TEXT_SIDE - height) / 2)
+    for layout in layouts:
+        layout.draw(painter, origin)
+    painter.restore()

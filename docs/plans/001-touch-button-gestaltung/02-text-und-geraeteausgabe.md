@@ -48,8 +48,9 @@ Transport übergeben. Neue Abhängigkeiten sind für Qt-Text und -Bilder nicht n
 ## Lösungsweg
 
 Eine gemeinsame Rasterung erzeugt pro Button ein 90×90-`QImage` sowie dessen
-RGB565-Pixelbytes. Nur dieses Bild wird für die Vorschau skaliert; Text darf nicht
-noch einmal anhand der größeren Widgetgröße umgebrochen werden. Auswahlrahmen und
+RGB565-Pixelbytes. Die Vorschau zeichnet dasselbe gemessene Layout in
+Bildschirmauflösung (Nutzeranpassung vom 2026-12-17); Text darf nicht noch einmal
+anhand der größeren Widgetgröße umgebrochen werden. Auswahlrahmen und
 Fokus werden außerhalb des Inhalts gezeichnet und nicht auf das Gerät übertragen.
 Die bisherigen Nummern wandern in Tooltip und zugängliche Beschreibung, damit die
 sichtbare Inhaltsvorschau dem Gerät entspricht.
@@ -64,6 +65,8 @@ den Aufwand begrenzt. I/O bleibt im Worker; ein zweiter Renderthread ist nicht n
 - **Neu:** `src/openloupe/rendering.py` mit `render_button(appearance) -> RenderedButton`.
   `RenderedButton` enthält `image: QImage`, `rgb565: bytes` und
   `text_overflow: bool`. Es enthält keine Widgets oder Dateizugriffe.
+  `paint_preview(painter)` zeichnet die aufbewahrten Layouts in Gerätekoordinaten;
+  die Vorschau skaliert den Painter, ohne neue Umbrüche zu berechnen.
 - Das Bild ist 90×90 Pixel mit Device-Pixel-Ratio 1. RGB565-Ausgabe ist genau
   16.200 Bytes lang, zeilenweise und little-endian wie das vorhandene `rgb565`.
   Pixelwerte explizit konvertieren; Qt-Formatnamen allein garantieren weder
@@ -252,3 +255,29 @@ Umlaute, Emoji und manuelle Umbrüche. `uv run pytest`: 95 erfolgreich; zusätzl
 Cocoa-Prüfungen für Rendering, GUI und Texteditor: 40 erfolgreich. Ruff und
 Paketbuild erfolgreich. Die noch ausstehenden manuellen Abnahmen bleiben offen.
 Keine neue Architekturentscheidung; lokale Layoutregel auf ausdrücklichen Nutzerwunsch.
+
+
+### Scharfe Bildschirmvorschau nach Nutzerrückmeldung am 2026-12-17
+
+Der Nutzer bestätigt die Wortumbrüche und die scharfe Schrift auf dem Gerät,
+beobachtet aber unscharfe Ränder in der Anwendung. Ursache ist das Vergrößern der
+bereits auf 90×90 Pixel gerasterten Schrift. Die Vorschau zeichnet nun die einmal
+gemessenen `QTextLayout`-Objekte mit demselben gemeinsamen Zeichenpfad direkt in
+Bildschirmauflösung. Umbruch, Schriftgröße, Innenabstand und Zentrierung bleiben
+in Gerätekoordinaten festgelegt. Die Qt-Objekte bleiben im GUI-Thread; der Worker
+erhält weiterhin nur RGB565-Bytes. Bei Fenstergrößenwechsel erfolgt kein neues Layout.
+
+`tests/test_preview.py` reproduzierte den Fehler zunächst mit drei fehlschlagenden
+Tests bei 2×-Pixeldichte und 90, 117 sowie 135 logischen Pixeln. Nach der Korrektur
+stimmen die Glyphenkanten pixelgenau mit direkt in Bildschirmauflösung gezeichneter
+Referenzschrift überein; die Tests verbieten zusätzlich ein erneutes Textlayout.
+Die bestehende pixelgenaue Prüfung bei 90×90 und einfacher Pixeldichte bleibt erhalten.
+
+Diese lokale Änderung der Vorschau folgt der ausdrücklichen Nutzerkorrektur am
+ursprünglichen Plan. Keine neue Abhängigkeit oder Architekturentscheidung.
+Die übrigen offenen manuellen Plattformprüfungen bleiben dokumentiert.
+
+Prüfstand nach dieser Anpassung: 98 Tests erfolgreich, zusätzlich 43 Cocoa-Tests,
+Ruff und Paketbuild erfolgreich. Ein Vorher-/Nachher-Vergleich für 24 Kombinationen
+aus Text und Farben bestätigt bytegleiches RGB565, identische Gerätebilder und
+denselben Overflow-Status.

@@ -1,8 +1,10 @@
 """Live S control silhouettes and square touch-button layout."""
 
-from PySide6.QtCore import QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPen
+from PySide6.QtCore import QRect, QSize, Qt
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QGridLayout, QPushButton, QSizePolicy, QWidget
+
+from .rendering import SIDE, RenderedButton
 
 
 class DeckGridLayout(QGridLayout):
@@ -68,8 +70,9 @@ class TouchButton(QPushButton):
         self.setCheckable(True)
         self.setAccessibleName(f"Touchfläche {index + 1}")
 
-    def set_image(self, image: QImage):
-        self.image = image
+    def set_content(self, rendered: RenderedButton):
+        self.rendered = rendered
+        self.image = rendered.image
         description = (
             f"Touchfläche {self.index + 1} · "
             f"Zeile {self.index // 5 + 1}, Spalte {self.index % 5 + 1}"
@@ -80,8 +83,11 @@ class TouchButton(QPushButton):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        # Scale the already laid-out device image; never lay text out at widget size.
-        painter.drawImage(QRectF(self.rect()), self.image)
+        # Keep the device layout, but rasterize glyph edges at the screen's resolution.
+        painter.save()
+        painter.scale(self.width() / SIDE, self.height() / SIDE)
+        self.rendered.paint_preview(painter)
+        painter.restore()
         if self.isChecked() or self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             color = QColor("#FFFFFF") if self.isChecked() else self.palette().highlight().color()
