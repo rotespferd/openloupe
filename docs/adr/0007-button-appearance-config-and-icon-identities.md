@@ -70,8 +70,12 @@ Import von Version 1 und atomarem Austausch. `test_config.py` prüft alle Felder
 Unicode, Fehlerfälle und den Erhalt der bisherigen Datei. `test_gui.py` prüft,
 dass unverändertes Öffnen und Schließen eine Version-1-Datei bytegleich lässt,
 eine Bearbeitung Version 2 schreibt und alle anderen Farben sowie bereits
-vorhandene Gestaltungsfelder erhält. Der bisherige Gerätetransport erhält weiterhin
-nur die 15 Hintergrundfarben; Text und Icons werden in den Folgeplänen ergänzt.
+vorhandene Gestaltungsfelder erhält. `rendering.py` ergänzt in 001-02 die gemeinsame
+90×90-Rasterung für Text und Hintergrund einschließlich Vordergrundautomatik und
+Overflow. Vorschau und Gerätetransport erhalten dieselben Inhalte, der Worker nur
+unveränderliche RGB565-Kacheln. `test_rendering.py`, `test_text_editor.py` und die
+Transporttests prüfen dies ohne reale Hardware. Icons folgen in 001-03; die manuelle
+Abnahme der Textdarstellung am Live S und unter NixOS/Sway steht noch aus.
 
 Die Prüfungen fehlender und umbenannter Icons im Katalog sind weiterhin in
 [001-03](../plans/001-touch-button-gestaltung/03-icons-und-kombination.md)

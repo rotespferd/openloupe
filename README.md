@@ -1,19 +1,36 @@
 # OpenLoupe
 
-Ein kleiner Open-Source-Prototyp zur Konfiguration statischer Farben auf dem
+Ein kleiner Open-Source-Prototyp zur Gestaltung statischer Touch-Buttons auf dem
 **Loupedeck Live S**, für macOS und Linux. Python, PySide6 / Qt Widgets, MIT-Lizenz.
 
 Die GUI zeigt 15 Touchflächen in drei Zeilen und fünf Spalten, links zwei Drehregler
 und eine Taste, rechts drei Tasten. Anklicken wählt eine Touchfläche aus; rechts
-zeigt die Seitenleiste ihre Hintergrundfarbe. Dort gibt es eine HEX-Eingabe und
-„Farbe wählen …“ für den Farbwähler (auf macOS den Systemdialog, unter Linux je
-nach Qt-Plattformintegration). Gültige Farbänderungen werden sofort übertragen und
+zeigt die Seitenleiste Hintergrundfarbe, Text und Vordergrundfarbe. Für Farben gibt
+es HEX-Eingaben und einen Farbwähler (auf macOS den Systemdialog, unter Linux je
+nach Qt-Plattformintegration). Gültige Änderungen werden sofort übertragen und
 automatisch lokal gespeichert. „Abbrechen“ im Farbdialog stellt die ursprüngliche
 Farbe wieder her. Auch der Wechsel zu einer anderen Touchfläche verwirft den
 offenen Farbdialog und dessen Vorschaufarbe.
 
-Die Zahlen 1–15 dienen nur der Orientierung in der GUI. Auf dem Gerät erscheinen
-ausschließlich Farbflächen. Drehregler, physische Tasten und Touch-Eingaben lösen
+Das Textfeld unterstützt wörtlichen Klartext, Umlaute und manuelle Zeilenumbrüche.
+Text wird automatisch umgebrochen, von 26 bis 10 Geräte-Pixeln eingepasst und
+zentriert. Wörter mit bis zu acht Zeichen bleiben dabei zusammen: Zuerst wird
+die Schrift verkleinert. Ab neun Zeichen darf auch innerhalb eines Wortes
+umgebrochen werden. Passt der Text auch bei 10 Pixeln nicht, meldet das Textfeld die
+unvollständige Anzeige; der vollständige Text bleibt gespeichert. Leerraum allein
+erscheint als leere Farbfläche. Die Vordergrundfarbe wählt automatisch Schwarz
+oder Weiß passend zum Hintergrund. Zum freien Wählen die Automatik ausschalten;
+eine manuelle Farbe bleibt bei Hintergrundänderungen erhalten. Einschalten stellt
+die Automatik wieder her. Auch beim Vordergrund stellt „Abbrechen“ nur die beim
+Öffnen vorhandene Farbe wieder her.
+
+Vorschau und Gerät verwenden dasselbe Layout auf einer 90×90-Fläche; eine größere
+Vorschau ändert den Umbruch nicht. Die Vorschau zeichnet die Schriftkonturen in
+Bildschirmauflösung, damit sie auch auf Retina-Displays scharf bleiben. Auswahl-
+und Fokusrahmen bleiben auf die GUI begrenzt.
+Nummern und Positionen stehen im Tooltip und in der zugänglichen Beschreibung.
+Icons und ihre Kombination mit Text folgen im nächsten Schritt.
+Drehregler, physische Tasten und Touch-Eingaben lösen
 keine Aktionen aus; ihre RGB-Beleuchtung wird nicht verändert. Es gibt keine
 Animationen, Profile, Hintergrunddienste oder Funktionszuweisungen.
 
@@ -102,8 +119,9 @@ Felder sind Pflichtfelder; zusätzliche Felder werden abgewiesen. Farben werden 
 `icon: null` für kein Icon. Icon-Kennungen haben die Form `phosphor:<name>` oder
 `simple-icons:<name>` mit Kleinbuchstaben, Ziffern und Bindestrichen. Text bleibt
 wörtlich einschließlich Leerraum erhalten; `text_position` ist `above` oder `below`.
-Text-, Icon- und Vordergrundbearbeitung sowie deren Darstellung folgen erst in
-späteren Schritten. Diese Werte bleiben bei Hintergrundänderungen erhalten.
+Icon-Bearbeitung und -Darstellung sowie die kombinierte Textposition folgen im
+nächsten Schritt. Bereits gespeicherte Kennungen und Positionen bleiben erhalten;
+sie beeinflussen die Textdarstellung in diesem Stand noch nicht.
 
 Bisherige Version-1-Dateien mit `colors` werden beim Laden verlustfrei übernommen:
 Reihenfolge und alle 15 Farben bleiben gleich, Text und Icon zunächst leer.
@@ -117,14 +135,14 @@ Konfigurationen werden beim Start gemeldet und nicht überschrieben. Externe
 Dateiänderungen werden beim nächsten Programmstart eingelesen.
 
 Ohne Gerät lässt sich die Konfiguration vollständig bearbeiten. OpenLoupe sucht
-regelmäßig nach dem Live S (`2ec2:0006`). Beim Verbinden werden immer alle Farben
-erneut übertragen. Ein Status zeigt Verbindung, Speicherung und vom Gerät bestätigte
+regelmäßig nach dem Live S (`2ec2:0006`). Beim Verbinden wird die vollständige
+Gestaltung erneut übertragen. Ein Status zeigt Verbindung, Speicherung und bestätigte
 Übertragung an. OpenLoupe sendet beim Beenden keinen Löschbefehl. **Das hier getestete
 Live S (Firmware 0.1.4) wird nach dem Schließen der Verbindung trotzdem schwarz**,
-auch ohne explizite Abschlussnachricht. Für sichtbare Farben muss OpenLoupe bei
+auch ohne explizite Abschlussnachricht. Für sichtbare Inhalte muss OpenLoupe bei
 diesem Gerät geöffnet bleiben. Es läuft kein unsichtbarer Hintergrunddienst weiter.
-Die JSON-Datei bleibt erhalten; beim nächsten Start werden die Farben wiederhergestellt.
-Bei einem Stromverlust sind sie nicht dauerhaft im Gerät gespeichert.
+Die JSON-Datei bleibt erhalten; beim nächsten Start wird die Gestaltung wiederhergestellt.
+Die Gestaltung wird nicht dauerhaft im Gerät gespeichert.
 
 Die Anzeige nutzt RGB565 (16 Bit). Deshalb sind geringe Abweichungen zur RGB-Farbe
 im Farbwähler zu erwarten; zusätzlich unterscheiden sich die Displays physikalisch.
@@ -147,8 +165,8 @@ Kompatibilität muss am NixOS-Rechner geprüft werden. Ein Firmware-Downgrade ge
 nicht zu diesem Prototyp.
 
 GUI, JSON und Gerätekommunikation sind getrennte Module. USB-Kommunikation läuft
-in einem eigenen Thread und blockiert die Oberfläche nicht. Neue Farbstände ersetzen
-ausstehende Zwischenstände; während einer Übertragung geänderte Farben werden danach
+in einem eigenen Thread und blockiert die Oberfläche nicht. Neue Gestaltungsstände
+ersetzen ausstehende Zwischenstände; während einer Übertragung geänderte Inhalte werden danach
 übertragen. Der Prototyp verwendet das erste gefundene Live S.
 
 ## Entwicklung und Tests
@@ -161,7 +179,11 @@ uv run ruff check .
 
 Für GUI-Tests ohne Bildschirm: `QT_QPA_PLATFORM=offscreen uv run pytest`.
 Die Tests verwenden simulierte serielle Antworten und ändern kein echtes Gerät.
-Hardwaretests erfordern zusätzlich eine Sichtprüfung der 15 Positionen und Farben.
+Hardwaretests erfordern zusätzlich eine Sichtprüfung der 15 Positionen, Farben,
+Texte und Umbrüche. Die Tests für Text-Rasterung, Kontrast, Overflow, gemeinsame
+Vorschau-/Gerätebytes und Reconnect verwenden simulierte Geräte. Die Textdarstellung
+und Lesbarkeit bei 10 Pixeln sind am Live S unter macOS und NixOS/Sway noch manuell
+zu prüfen; frühere Farbtests belegen diese neue Darstellung nicht.
 
 Am angeschlossenen Live S unter macOS geprüft: Geräteerkennung, Handshake,
 Firmware-Abfrage (0.1.4), bestätigte Übertragung des 15-Farben-Testbilds und

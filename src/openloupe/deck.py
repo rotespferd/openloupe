@@ -1,8 +1,10 @@
 """Live S control silhouettes and square touch-button layout."""
 
-from PySide6.QtCore import QRect, QSize
+from PySide6.QtCore import QRect, QSize, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QGridLayout, QPushButton, QSizePolicy, QWidget
+
+from .rendering import SIDE, RenderedButton
 
 
 class DeckGridLayout(QGridLayout):
@@ -61,22 +63,33 @@ class TouchButton(QPushButton):
     def __init__(self, index: int, parent=None):
         super().__init__(parent)
         self.index = index
+        # Native button layout margins must not distort our square device-image geometry.
+        self.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
         self.setMinimumSize(76, 76)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setCheckable(True)
         self.setAccessibleName(f"Touchfläche {index + 1}")
 
-    def set_color(self, color: str):
-        qcolor = QColor(color)
-        channels = (qcolor.redF(), qcolor.greenF(), qcolor.blueF())
-        linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
-        luminance = sum(v * w for v, w in zip(linear, (0.2126, 0.7152, 0.0722), strict=True))
-        text = "#000000" if luminance > 0.179 else "#FFFFFF"
-        self.setText(str(self.index + 1))
-        self.setToolTip(f"Zeile {self.index // 5 + 1}, Spalte {self.index % 5 + 1}: {color}")
-        self.setStyleSheet(
-            f"QPushButton {{ background-color: {color}; color: {text};"
-            " border: 4px solid transparent; border-radius: 6px; font-size: 15px; }"
-            "QPushButton:focus { border: 4px solid palette(highlight); }"
-            "QPushButton:checked { border: 4px solid #FFFFFF; }"
+    def set_content(self, rendered: RenderedButton):
+        self.rendered = rendered
+        self.image = rendered.image
+        description = (
+            f"Touchfläche {self.index + 1} · "
+            f"Zeile {self.index // 5 + 1}, Spalte {self.index % 5 + 1}"
         )
+        self.setToolTip(description)
+        self.setAccessibleDescription(description)
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        # Keep the device layout, but rasterize glyph edges at the screen's resolution.
+        painter.save()
+        painter.scale(self.width() / SIDE, self.height() / SIDE)
+        self.rendered.paint_preview(painter)
+        painter.restore()
+        if self.isChecked() or self.hasFocus():
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            color = QColor("#FFFFFF") if self.isChecked() else self.palette().highlight().color()
+            painter.setPen(QPen(color, 4))
+            painter.drawRect(self.rect().adjusted(2, 2, -2, -2))

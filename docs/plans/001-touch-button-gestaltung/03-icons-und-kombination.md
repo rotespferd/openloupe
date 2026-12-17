@@ -21,9 +21,11 @@ oder mit Text darüber beziehungsweise darunter identisch in Vorschau und Gerät
 ## Voraussetzungen
 
 001-02 liefert `rendering.py` mit `render_button(appearance) -> RenderedButton`
-(`image`, `rgb565`, `text_overflow`), eine echte 90×90-Vorschau sowie Pixelkacheln
+(`image`, `rgb565`, `text_overflow`, `paint_preview`), ein gemeinsames 90×90-Layout
+mit scharfer Vorschau in Bildschirmauflösung sowie Pixelkacheln
 mit Revisionsbestätigung bis zum Gerät. Die rechte Seitenleiste enthält Text und
-Vordergrund-Automatik; `MainWindow.set_button` ist der gemeinsame Mutationspfad.
+Vordergrund-Automatik in `text_editor.py` (`ButtonTextEditor`);
+`MainWindow.set_button` ist der gemeinsame Mutationspfad.
 Das Modell und die kompatible Persistenz aus 001-01 sind darüber verfügbar:
 `ButtonAppearance.icon` und `text_position`, `MainWindow.buttons_config` und v2-JSON.
 
@@ -31,7 +33,7 @@ Das Modell und die kompatible Persistenz aus 001-01 sind darüber verfügbar:
 
 - Spec, die im Kopf genannten ADRs und
   [ADR-0007](../../adr/0007-button-appearance-config-and-icon-identities.md).
-- `src/openloupe/config.py`, `gui.py` und `rendering.py` nach den Vorgängern:
+- `src/openloupe/config.py`, `gui.py`, `text_editor.py` und `rendering.py` nach den Vorgängern:
   Datenmodell, Mutationspfad und Textlayout.
 - `pyproject.toml`, `flake.nix`, `THIRD_PARTY_NOTICES.md`: Paketdaten und Qt-Laufzeit.
 - `tests/test_config.py`, `test_gui.py`, `test_rendering.py` und `test_device.py`

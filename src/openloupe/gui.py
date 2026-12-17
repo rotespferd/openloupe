@@ -1,4 +1,4 @@
-"""Native Qt widgets; only the colored touch keys and control silhouettes are painted."""
+"""Native Qt widgets; shared touch content and separate control silhouettes."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -21,6 +21,8 @@ from PySide6.QtWidgets import (
 from .config import ButtonAppearance, ConfigError, normalize_color, save_config, validate_buttons
 from .deck import ControlPlaceholder, DeckGridLayout, TouchButton
 from .device import DeviceWorker
+from .rendering import render_button
+from .text_editor import ButtonTextEditor
 
 
 class MainWindow(QMainWindow):
@@ -28,6 +30,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.config_path = config_path
         self.buttons_config = validate_buttons(buttons)
+        self.rendered = tuple(render_button(button) for button in self.buttons_config)
+        self.tiles = tuple(button.rgb565 for button in self.rendered)
         self.selected = 0
         self.revision = 0
         self.dirty = not config_path.exists()
@@ -62,9 +66,9 @@ class MainWindow(QMainWindow):
         grid.addWidget(ControlPlaceholder(True, "Drehregler Mitte links"), 1, 0)
         grid.addWidget(ControlPlaceholder(False, "Taste links"), 2, 0)
         self.buttons = []
-        for index, color in enumerate(self.colors):
+        for index, rendered in enumerate(self.rendered):
             button = TouchButton(index)
-            button.set_color(color)
+            button.set_content(rendered)
             button.clicked.connect(lambda checked=False, i=index: self.select_key(i))
             grid.addWidget(button, index // 5, index % 5 + 1)
             self.buttons.append(button)
@@ -92,6 +96,19 @@ class MainWindow(QMainWindow):
         picker = QPushButton("Farbe wählen …")
         picker.clicked.connect(lambda: self.open_picker(self.selected))
         editor.addWidget(picker)
+        self.text_editor = ButtonTextEditor()
+        self.text_editor.text_edited.connect(
+            lambda index, text: self.set_button(
+                index, replace(self.buttons_config[index], text=text)
+            )
+        )
+        self.text_editor.foreground_edited.connect(
+            lambda index, color: self.set_button(
+                index, replace(self.buttons_config[index], foreground=color)
+            )
+        )
+        editor.addWidget(self.text_editor)
+        self.text_editor.show_button(0, self.buttons_config[0], self.rendered[0].text_overflow)
         editor.addStretch()
         self.buttons[0].setChecked(True)
 
@@ -114,7 +131,7 @@ class MainWindow(QMainWindow):
         self.save_timer.setSingleShot(True)
         self.save_timer.setInterval(150)
         self.save_timer.timeout.connect(self.persist)
-        self.worker = DeviceWorker(self.colors, self)
+        self.worker = DeviceWorker(self.tiles, self)
         self.worker.status_changed.connect(self.device_status)
         self.worker.synchronized.connect(self.synchronized)
         self.worker.start()
@@ -129,6 +146,9 @@ class MainWindow(QMainWindow):
         self.selection.setText(f"Touchfläche {index + 1}")
         with QSignalBlocker(self.hex):
             self.hex.setText(self.colors[index])
+        self.text_editor.show_button(
+            index, self.buttons_config[index], self.rendered[index].text_overflow
+        )
 
     def open_picker(self, index: int):
         self.select_key(index)
@@ -181,16 +201,21 @@ class MainWindow(QMainWindow):
         updated = validate_buttons(buttons)
         if updated == self.buttons_config:
             return
+        rendered = render_button(updated[index])
         self.buttons_config = updated
+        self.rendered = self.rendered[:index] + (rendered,) + self.rendered[index + 1 :]
+        self.tiles = self.tiles[:index] + (rendered.rgb565,) + self.tiles[index + 1 :]
         color = updated[index].background
-        self.buttons[index].set_color(color)
-        if index == self.selected and update_hex:
-            self.hex.setText(color)
+        self.buttons[index].set_content(rendered)
+        if index == self.selected:
+            if update_hex:
+                self.hex.setText(color)
+            self.text_editor.show_button(index, updated[index], rendered.text_overflow)
         self.revision += 1
         self.dirty = True
         self.saved.setText("Speichere Konfiguration …")
         self.transfer.setText("Übertragung ausstehend · erfolgt bei bestehender Verbindung sofort")
-        self.worker.set_colors(self.colors, self.revision)
+        self.worker.set_tiles(self.tiles, self.revision)
         self.save_timer.start()
 
     def persist(self) -> bool:
@@ -207,7 +232,7 @@ class MainWindow(QMainWindow):
 
     def synchronized(self, revision: int):
         if revision == self.revision:
-            self.transfer.setText("Alle Farben vom Gerät bestätigt")
+            self.transfer.setText("Gestaltung aller Touchflächen vom Gerät bestätigt")
 
     def device_status(self, message: str):
         self.connection.setText(message)
@@ -219,6 +244,7 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.config_path.parent)))
 
     def closeEvent(self, event):
+        self.text_editor.reject_picker()
         if self.dialog is not None:
             self.dialog.reject()
         self.save_timer.stop()

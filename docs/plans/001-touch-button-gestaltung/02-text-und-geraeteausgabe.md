@@ -1,7 +1,7 @@
 ---
 id: 001-02
 title: Freitext und Vordergrundfarbe in Vorschau und Gerät anzeigen
-status: bereit
+status: umgesetzt
 depends_on: [001-01]          # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/001-touch-button-gestaltung.md
@@ -48,8 +48,9 @@ Transport übergeben. Neue Abhängigkeiten sind für Qt-Text und -Bilder nicht n
 ## Lösungsweg
 
 Eine gemeinsame Rasterung erzeugt pro Button ein 90×90-`QImage` sowie dessen
-RGB565-Pixelbytes. Nur dieses Bild wird für die Vorschau skaliert; Text darf nicht
-noch einmal anhand der größeren Widgetgröße umgebrochen werden. Auswahlrahmen und
+RGB565-Pixelbytes. Die Vorschau zeichnet dasselbe gemessene Layout in
+Bildschirmauflösung (Nutzeranpassung vom 2026-12-17); Text darf nicht noch einmal
+anhand der größeren Widgetgröße umgebrochen werden. Auswahlrahmen und
 Fokus werden außerhalb des Inhalts gezeichnet und nicht auf das Gerät übertragen.
 Die bisherigen Nummern wandern in Tooltip und zugängliche Beschreibung, damit die
 sichtbare Inhaltsvorschau dem Gerät entspricht.
@@ -64,6 +65,8 @@ den Aufwand begrenzt. I/O bleibt im Worker; ein zweiter Renderthread ist nicht n
 - **Neu:** `src/openloupe/rendering.py` mit `render_button(appearance) -> RenderedButton`.
   `RenderedButton` enthält `image: QImage`, `rgb565: bytes` und
   `text_overflow: bool`. Es enthält keine Widgets oder Dateizugriffe.
+  `paint_preview(painter)` zeichnet die aufbewahrten Layouts in Gerätekoordinaten;
+  die Vorschau skaliert den Painter, ohne neue Umbrüche zu berechnen.
 - Das Bild ist 90×90 Pixel mit Device-Pixel-Ratio 1. RGB565-Ausgabe ist genau
   16.200 Bytes lang, zeilenweise und little-endian wie das vorhandene `rgb565`.
   Pixelwerte explizit konvertieren; Qt-Formatnamen allein garantieren weder
@@ -90,7 +93,9 @@ den Aufwand begrenzt. I/O bleibt im Worker; ein zweiter Renderthread ist nicht n
   verwenden. Pixelgrößen von 26 bis mindestens 10 absteigend prüfen und die größte
   vollständig passende Größe wählen. Das sind lokale, später leicht anpassbare Werte.
 - `QTextLayout` mit normalem Wortumbruch und Umbruch innerhalb eines Wortes bei
-  Bedarf nutzen. Manuelle Zeilenumbrüche einschließlich leerer Zeilen erhalten;
+  Bedarf nutzen. Auf Nutzerwunsch vom 2026-12-17 Wörter bis einschließlich acht
+  Zeichen zusammenhalten und zuerst die Schrift verkleinern; innerhalb eines
+  Wortes erst ab neun Zeichen umbrechen. Manuelle Zeilenumbrüche einschließlich leerer Zeilen erhalten;
   Absätze als Klartext behandeln, keine HTML-Erkennung. Gesamten Block und jede
   Zeile zentrieren. Die Layoutmessung nutzt dieselbe Schrift und dieselben Grenzen
   wie die anschließende Ausgabe; nicht die Abmessungen des Seitenleisteneditors.
@@ -171,3 +176,120 @@ keinen vom Gerät abweichenden Umbruch verdecken.
 Die Qt-Dokumentation beschreibt Layoutmessung und anschließendes Zeichnen derselben
 Zeilen über [QTextLayout](https://doc.qt.io/qtforpython-6/PySide6/QtGui/QTextLayout.html).
 Die Implementierung bleibt innerhalb der bereits deklarierten PySide6-Versionen.
+
+
+## Abnahmestand am 2026-12-17
+
+Die Umsetzung ist implementiert und committet. Der Nutzer hat den Plan nach den
+Anpassungen an Wortumbruch und Bildschirmvorschau am 2026-12-17 abgenommen und
+den Status `umgesetzt` sowie den Merge nach `main` ausdrücklich freigegeben.
+Die nachstehend dokumentierten Grenzen der Plattformprüfung bleiben erhalten;
+sie blockieren den Abschluss auf ausdrücklichen Nutzerwunsch nicht.
+
+| Kriterium | Nachweis | Ergebnis |
+| --- | --- | --- |
+| A3 | `test_plain_unicode_wrapping_and_padding`, `test_manual_line_breaks_and_empty_lines_are_preserved`, `test_renderer_chooses_largest_fitting_size_including_minimum`, `test_extreme_text_stops_layout_early_and_reports_overflow` | Automatisch erfüllt: Klartext, Umlaute, Umbruch, Schriftanpassung 26–10, Leerraum und begrenztes Layout. |
+| A4 | `test_each_line_and_complete_block_are_centered`, Pixel-Boundingtests | Automatisch erfüllt: Block und jede Zeile zentriert, 6 Pixel Innenabstand. |
+| AK3 | Unicode-/Umbruchtests und `test_text_input_is_live_literal_and_preserved_after_restart` | Automatisch erfüllt; Sichtprüfung von Umbruch und Lesbarkeit am Gerät offen. |
+| AK4 | `test_overflow_warning_follows_selected_button_and_disappears_when_text_fits` | Automatisch erfüllt, sichtbarer Hinweis bei der richtigen Auswahl; vollständiger Text bleibt erhalten. |
+| AK5 | Zentrierungs- und Pixeltests für ein- und mehrzeilige Inhalte | Automatisch erfüllt; visuelle Geräteabnahme offen. |
+
+Zusätzliche Nachweise:
+
+- Pixelweise Prüfung der expliziten Little-Endian-RGB565-Konvertierung und der
+  einmaligen Renderausgabe bis zur tatsächlichen Widgetdarstellung und Worker-Übergabe.
+- Gemusterte Transportkacheln mit vier verschiedenfarbigen Ecken, vollständige
+  Zeilenprüfung, schwarze Displayränder, Teilupdates und Refresh ohne Pixeländerung.
+- Updates während Upload, Reconnect nach Verbindungsfehler und nach abgebrochenem
+  Update, unveränderliche Bytes sowie revisionsgenaue Bestätigungen auch bei
+  unveränderten Pixeln. Keine echte Hardware in Tests angesprochen.
+- Automatik Schwarz/Weiß, manueller Vordergrund über Hintergrundwechsel hinweg,
+  Rückkehr zur Automatik, HEX-Zwischenstände, Dialogabbruch/Auswahlwechsel und
+  verspätete Dialogsignale; getrennte Speicherfehler und Übertragungsbestätigungen.
+
+Ausgeführte Prüfungen (jeweils über RTK):
+
+- Ausgangsstand: 57 Tests, Ruff und `uv build` erfolgreich; keine Altfehler.
+- `uv run pytest`: 89 erfolgreich.
+- `QT_QPA_PLATFORM=cocoa uv run pytest tests/test_gui.py tests/test_text_editor.py tests/test_rendering.py`:
+  34 erfolgreich. Dabei gefundene Verzerrung durch native QPushButton-Layoutabstände
+  mit `WA_LayoutUsesWidgetRect` behoben und erneut geprüft.
+- `uv run ruff check .`: erfolgreich; Formatprüfung aller geänderten Python-Dateien
+  außer dem bereits zuvor anders formatierten `app.py` erfolgreich.
+- `uv build`: Wheel und Quelldistribution erfolgreich.
+- Offscreen-Sichtprüfung mit Unicode, mehrzeiligem Text, manuellem Vordergrund und
+  Overflow: Seitenleiste vollständig sichtbar, quadratische 76×76-Touchflächen;
+  Mindestgröße mit sichtbarem Hinweis unter dieser Qt-Konfiguration 866×587.
+- Gesamtdiff gegen `main` geprüft, `git diff --check` erfolgreich.
+- `nix build` und `nix run .` versucht: `nix` ist auf diesem Mac nicht installiert.
+
+Offen für die manuelle Abnahme:
+
+- Am Live S unter macOS: Umlaute, ein-/mehrzeilige Texte, automatische und manuelle
+  Vordergrundfarben, Overflow, identischer Umbruch zur Vorschau und Lesbarkeit bei 10 Pixeln.
+- NixOS/Sway: `nix build`, Start über `nix run .`, dieselben Bedien- und Gerätetests.
+  Die Cocoa-Tests ersetzen auch die menschliche macOS-Bedienprüfung nicht.
+
+Abweichungen und Abwägungen:
+
+- Text- und Vordergrundbedienung liegen in `text_editor.py`, damit `gui.py` auf
+  Fenster und Mutationspfad beschränkt bleibt. Voraussetzungen/Lesehinweise in
+  001-03 sind angepasst; die geplanten Modell- und Render-Schnittstellen bleiben erhalten.
+- Keine neue Architekturentscheidung erforderlich: Rasterung und Pixelübergabe
+  folgen dem Plan, die bestehenden ADRs decken Zustandsmodell, Threadgrenze und
+  Speicherung ab. Kein Formatwechsel, keine neue zentrale Abhängigkeit, kein neuer ADR.
+- Kein Remote eingerichtet: Branch von lokalem `main` bei `8889eac` abgezweigt.
+  Alle Commits auf Nutzerwunsch ohne Signatur; Signaturkonfiguration unverändert.
+  Kein Push, Merge oder PR.
+
+
+### Anpassung nach Nutzerrückmeldung am 2026-12-17
+
+Kurze Wörter sollen nicht bereits nach fünf oder sechs Zeichen geteilt werden.
+Die Schriftwahl verwirft deshalb Kandidaten, die ein Wort mit bis zu acht Zeichen
+innerhalb des Wortes umbrechen. Stattdessen wird die Schrift kleiner gewählt.
+Ab neun Zeichen bleibt der automatische Umbruch innerhalb eines Wortes erlaubt;
+Wortgrenzen und manuelle Zeilenumbrüche bleiben unverändert nutzbar. Die Regel
+berücksichtigt Qt-UTF-16-Offsets auch bei Text mit Zeichen außerhalb des BMP.
+
+Regressionstests prüfen „dictate“, acht- und neunstellige Wörter, mehrere Wörter,
+Umlaute, Emoji und manuelle Umbrüche. `uv run pytest`: 95 erfolgreich; zusätzliche
+Cocoa-Prüfungen für Rendering, GUI und Texteditor: 40 erfolgreich. Ruff und
+Paketbuild erfolgreich. Die noch ausstehenden manuellen Abnahmen bleiben offen.
+Keine neue Architekturentscheidung; lokale Layoutregel auf ausdrücklichen Nutzerwunsch.
+
+
+### Scharfe Bildschirmvorschau nach Nutzerrückmeldung am 2026-12-17
+
+Der Nutzer bestätigt die Wortumbrüche und die scharfe Schrift auf dem Gerät,
+beobachtet aber unscharfe Ränder in der Anwendung. Ursache ist das Vergrößern der
+bereits auf 90×90 Pixel gerasterten Schrift. Die Vorschau zeichnet nun die einmal
+gemessenen `QTextLayout`-Objekte mit demselben gemeinsamen Zeichenpfad direkt in
+Bildschirmauflösung. Umbruch, Schriftgröße, Innenabstand und Zentrierung bleiben
+in Gerätekoordinaten festgelegt. Die Qt-Objekte bleiben im GUI-Thread; der Worker
+erhält weiterhin nur RGB565-Bytes. Bei Fenstergrößenwechsel erfolgt kein neues Layout.
+
+`tests/test_preview.py` reproduzierte den Fehler zunächst mit drei fehlschlagenden
+Tests bei 2×-Pixeldichte und 90, 117 sowie 135 logischen Pixeln. Nach der Korrektur
+stimmen die Glyphenkanten pixelgenau mit direkt in Bildschirmauflösung gezeichneter
+Referenzschrift überein; die Tests verbieten zusätzlich ein erneutes Textlayout.
+Die bestehende pixelgenaue Prüfung bei 90×90 und einfacher Pixeldichte bleibt erhalten.
+
+Diese lokale Änderung der Vorschau folgt der ausdrücklichen Nutzerkorrektur am
+ursprünglichen Plan. Keine neue Abhängigkeit oder Architekturentscheidung.
+Die übrigen offenen manuellen Plattformprüfungen bleiben dokumentiert.
+
+Prüfstand nach dieser Anpassung: 98 Tests erfolgreich, zusätzlich 43 Cocoa-Tests,
+Ruff und Paketbuild erfolgreich. Ein Vorher-/Nachher-Vergleich für 24 Kombinationen
+aus Text und Farben bestätigt bytegleiches RGB565, identische Gerätebilder und
+denselben Overflow-Status.
+
+
+### Abschluss und Nutzerabnahme am 2026-12-17
+
+Der Nutzer bestätigt nach der Korrektur der Bildschirmvorschau „Passt jetzt“ und
+weist ausdrücklich an, den Plan auf `umgesetzt` zu setzen und nach `main` zu mergen.
+Die Wortumbrüche sowie die scharfe Schrift auf dem Gerät waren bereits bestätigt.
+Status: `umgesetzt`. Die nicht durchgeführten NixOS-/Sway-Prüfungen bleiben als
+Prüfgrenze dokumentiert; ihre Durchführung wird durch die Abnahme nicht behauptet.
+Abschlusscommit und Merge erfolgen ohne Signatur. Kein Push.

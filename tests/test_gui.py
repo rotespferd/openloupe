@@ -2,7 +2,6 @@ import json
 from dataclasses import replace
 from itertools import pairwise
 
-import pytest
 from PySide6.QtGui import QCloseEvent, QColor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QColorDialog
@@ -10,16 +9,7 @@ from PySide6.QtWidgets import QColorDialog
 from openloupe import protocol
 from openloupe.config import DEFAULT_BUTTONS, DEFAULT_COLORS, load_config
 from openloupe.gui import MainWindow
-
-
-@pytest.fixture
-def window(app, tmp_path, monkeypatch):
-    # Every test is offline; tests must never discover or write to real hardware.
-    monkeypatch.setattr(protocol, "discover", lambda: [])
-    widget = MainWindow(tmp_path / "config.json", DEFAULT_BUTTONS)
-    yield widget
-    widget.close()
-    app.processEvents()
+from openloupe.rendering import render_button
 
 
 def test_offline_edit_persists_and_layout_matches_device(window):
@@ -158,7 +148,9 @@ def test_existing_v1_is_unchanged_until_edit_and_preserves_positions(app, tmp_pa
     try:
         assert not widget.dirty
         assert widget.colors == tuple(colors)
-        assert widget.worker._colors == tuple(colors)
+        assert widget.worker._tiles == tuple(
+            render_button(button).rgb565 for button in widget.buttons_config
+        )
         widget.buttons[14].click()
         widget.open_picker(14)
         widget.dialog.reject()
@@ -179,7 +171,7 @@ def test_existing_v1_is_unchanged_until_edit_and_preserves_positions(app, tmp_pa
     app.processEvents()
 
 
-def test_background_change_preserves_other_fields_and_worker_colors(window, monkeypatch):
+def test_background_change_preserves_other_fields_and_worker_tiles(window, monkeypatch):
     appearance = replace(
         DEFAULT_BUTTONS[5],
         text="  Grüße\n  ",
@@ -190,11 +182,11 @@ def test_background_change_preserves_other_fields_and_worker_colors(window, monk
     window.set_button(5, appearance)
     sent = []
     monkeypatch.setattr(
-        window.worker, "set_colors", lambda colors, revision: sent.append((colors, revision))
+        window.worker, "set_tiles", lambda tiles, revision: sent.append((tiles, revision))
     )
     window.set_color(5, "#ABCDEF")
     assert window.buttons_config[5] == replace(appearance, background="#ABCDEF")
-    assert sent == [(window.colors, window.revision)]
+    assert sent == [(window.tiles, window.revision)]
     window.persist()
     assert load_config(window.config_path) == window.buttons_config
 
@@ -228,3 +220,52 @@ def test_hex_typing_saves_automatically_after_valid_input(window):
     QTest.qWait(250)
     assert not window.dirty
     assert load_config(window.config_path) == window.buttons_config
+
+
+def test_preview_and_worker_share_single_render_output(window, monkeypatch):
+    calls, sent = [], []
+
+    def render(appearance):
+        result = render_button(appearance)
+        calls.append(result)
+        return result
+
+    monkeypatch.setattr("openloupe.gui.render_button", render)
+    monkeypatch.setattr(
+        window.worker, "set_tiles", lambda tiles, revision: sent.append((tiles, revision))
+    )
+    window.set_button(7, replace(window.buttons_config[7], text="Ä\nÖ"))
+    assert len(calls) == 1
+    assert window.buttons[7].image is calls[0].image
+    assert window.rendered[7] is calls[0]
+    assert sent == [(window.tiles, window.revision)]
+    assert sent[0][0][7] is calls[0].rgb565
+    assert all(type(tile) is bytes for tile in sent[0][0])
+    button = window.buttons[7]
+    button.setFixedSize(90, 90)
+    button.setChecked(False)
+    button.clearFocus()
+    preview = button.grab().toImage()
+    assert all(
+        preview.pixelColor(x, y) == calls[0].image.pixelColor(x, y)
+        for y in range(90)
+        for x in range(90)
+    )
+    assert button.text() == ""
+    assert "Touchfläche 8" in button.toolTip()
+    assert "Zeile 2, Spalte 3" in button.accessibleDescription()
+
+
+def test_same_pixels_still_publish_new_revision(window, monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        window.worker, "set_tiles", lambda tiles, revision: sent.append((tiles, revision))
+    )
+    previous = window.tiles
+    window.set_button(0, replace(window.buttons_config[0], text=" \n "))
+    assert window.tiles == previous
+    assert sent == [(previous, 1)]
+    window.synchronized(0)
+    assert "ausstehend" in window.transfer.text()
+    window.synchronized(1)
+    assert "bestätigt" in window.transfer.text()

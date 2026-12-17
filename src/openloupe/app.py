@@ -9,7 +9,9 @@ from .gui import MainWindow
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Statische Farben für das Loupedeck Live S")
+    parser = argparse.ArgumentParser(
+        description="Statische Button-Gestaltung für das Loupedeck Live S"
+    )
     parser.add_argument("--config", type=Path, help="Alternativer Pfad zur JSON-Konfiguration")
     args = parser.parse_args()
     app = QApplication([sys.argv[0]])
