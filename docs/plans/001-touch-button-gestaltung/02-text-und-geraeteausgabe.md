@@ -171,3 +171,66 @@ keinen vom Gerät abweichenden Umbruch verdecken.
 Die Qt-Dokumentation beschreibt Layoutmessung und anschließendes Zeichnen derselben
 Zeilen über [QTextLayout](https://doc.qt.io/qtforpython-6/PySide6/QtGui/QTextLayout.html).
 Die Implementierung bleibt innerhalb der bereits deklarierten PySide6-Versionen.
+
+
+## Abnahmestand am 2026-12-17
+
+Die Umsetzung ist implementiert und committet. Status bleibt `in-arbeit`, weil die
+vorgesehene manuelle Sichtprüfung am Live S sowie NixOS/Sway noch aussteht.
+Die automatisierten Nachweise ersetzen diese Plattform- und Lesbarkeitsprüfung nicht.
+
+| Kriterium | Nachweis | Ergebnis |
+| --- | --- | --- |
+| A3 | `test_plain_unicode_wrapping_and_padding`, `test_manual_line_breaks_and_empty_lines_are_preserved`, `test_renderer_chooses_largest_fitting_size_including_minimum`, `test_extreme_text_stops_layout_early_and_reports_overflow` | Automatisch erfüllt: Klartext, Umlaute, Umbruch, Schriftanpassung 26–10, Leerraum und begrenztes Layout. |
+| A4 | `test_each_line_and_complete_block_are_centered`, Pixel-Boundingtests | Automatisch erfüllt: Block und jede Zeile zentriert, 6 Pixel Innenabstand. |
+| AK3 | Unicode-/Umbruchtests und `test_text_input_is_live_literal_and_preserved_after_restart` | Automatisch erfüllt; Sichtprüfung von Umbruch und Lesbarkeit am Gerät offen. |
+| AK4 | `test_overflow_warning_follows_selected_button_and_disappears_when_text_fits` | Automatisch erfüllt, sichtbarer Hinweis bei der richtigen Auswahl; vollständiger Text bleibt erhalten. |
+| AK5 | Zentrierungs- und Pixeltests für ein- und mehrzeilige Inhalte | Automatisch erfüllt; visuelle Geräteabnahme offen. |
+
+Zusätzliche Nachweise:
+
+- Pixelweise Prüfung der expliziten Little-Endian-RGB565-Konvertierung und der
+  einmaligen Renderausgabe bis zur tatsächlichen Widgetdarstellung und Worker-Übergabe.
+- Gemusterte Transportkacheln mit vier verschiedenfarbigen Ecken, vollständige
+  Zeilenprüfung, schwarze Displayränder, Teilupdates und Refresh ohne Pixeländerung.
+- Updates während Upload, Reconnect nach Verbindungsfehler und nach abgebrochenem
+  Update, unveränderliche Bytes sowie revisionsgenaue Bestätigungen auch bei
+  unveränderten Pixeln. Keine echte Hardware in Tests angesprochen.
+- Automatik Schwarz/Weiß, manueller Vordergrund über Hintergrundwechsel hinweg,
+  Rückkehr zur Automatik, HEX-Zwischenstände, Dialogabbruch/Auswahlwechsel und
+  verspätete Dialogsignale; getrennte Speicherfehler und Übertragungsbestätigungen.
+
+Ausgeführte Prüfungen (jeweils über RTK):
+
+- Ausgangsstand: 57 Tests, Ruff und `uv build` erfolgreich; keine Altfehler.
+- `uv run pytest`: 89 erfolgreich.
+- `QT_QPA_PLATFORM=cocoa uv run pytest tests/test_gui.py tests/test_text_editor.py tests/test_rendering.py`:
+  34 erfolgreich. Dabei gefundene Verzerrung durch native QPushButton-Layoutabstände
+  mit `WA_LayoutUsesWidgetRect` behoben und erneut geprüft.
+- `uv run ruff check .`: erfolgreich; Formatprüfung aller geänderten Python-Dateien
+  außer dem bereits zuvor anders formatierten `app.py` erfolgreich.
+- `uv build`: Wheel und Quelldistribution erfolgreich.
+- Offscreen-Sichtprüfung mit Unicode, mehrzeiligem Text, manuellem Vordergrund und
+  Overflow: Seitenleiste vollständig sichtbar, quadratische 76×76-Touchflächen;
+  Mindestgröße mit sichtbarem Hinweis unter dieser Qt-Konfiguration 866×587.
+- Gesamtdiff gegen `main` geprüft, `git diff --check` erfolgreich.
+- `nix build` und `nix run .` versucht: `nix` ist auf diesem Mac nicht installiert.
+
+Offen für die manuelle Abnahme:
+
+- Am Live S unter macOS: Umlaute, ein-/mehrzeilige Texte, automatische und manuelle
+  Vordergrundfarben, Overflow, identischer Umbruch zur Vorschau und Lesbarkeit bei 10 Pixeln.
+- NixOS/Sway: `nix build`, Start über `nix run .`, dieselben Bedien- und Gerätetests.
+  Die Cocoa-Tests ersetzen auch die menschliche macOS-Bedienprüfung nicht.
+
+Abweichungen und Abwägungen:
+
+- Text- und Vordergrundbedienung liegen in `text_editor.py`, damit `gui.py` auf
+  Fenster und Mutationspfad beschränkt bleibt. Voraussetzungen/Lesehinweise in
+  001-03 sind angepasst; die geplanten Modell- und Render-Schnittstellen bleiben erhalten.
+- Keine neue Architekturentscheidung erforderlich: Rasterung und Pixelübergabe
+  folgen dem Plan, die bestehenden ADRs decken Zustandsmodell, Threadgrenze und
+  Speicherung ab. Kein Formatwechsel, keine neue zentrale Abhängigkeit, kein neuer ADR.
+- Kein Remote eingerichtet: Branch von lokalem `main` bei `8889eac` abgezweigt.
+  Alle Commits auf Nutzerwunsch ohne Signatur; Signaturkonfiguration unverändert.
+  Kein Push, Merge oder PR.

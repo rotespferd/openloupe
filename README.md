@@ -5,9 +5,9 @@ Ein kleiner Open-Source-Prototyp zur Gestaltung statischer Touch-Buttons auf dem
 
 Die GUI zeigt 15 Touchflächen in drei Zeilen und fünf Spalten, links zwei Drehregler
 und eine Taste, rechts drei Tasten. Anklicken wählt eine Touchfläche aus; rechts
-zeigt die Seitenleiste Hintergrundfarbe, Text und Vordergrundfarbe. Für Farben gibt es HEX-Eingaben und
-„Farbe wählen …“ für den Farbwähler (auf macOS den Systemdialog, unter Linux je
-nach Qt-Plattformintegration). Gültige Gestaltungsänderungen werden sofort übertragen und
+zeigt die Seitenleiste Hintergrundfarbe, Text und Vordergrundfarbe. Für Farben gibt
+es HEX-Eingaben und einen Farbwähler (auf macOS den Systemdialog, unter Linux je
+nach Qt-Plattformintegration). Gültige Änderungen werden sofort übertragen und
 automatisch lokal gespeichert. „Abbrechen“ im Farbdialog stellt die ursprüngliche
 Farbe wieder her. Auch der Wechsel zu einer anderen Touchfläche verwirft den
 offenen Farbdialog und dessen Vorschaufarbe.
@@ -131,14 +131,14 @@ Konfigurationen werden beim Start gemeldet und nicht überschrieben. Externe
 Dateiänderungen werden beim nächsten Programmstart eingelesen.
 
 Ohne Gerät lässt sich die Konfiguration vollständig bearbeiten. OpenLoupe sucht
-regelmäßig nach dem Live S (`2ec2:0006`). Beim Verbinden wird immer die vollständige Gestaltung
-erneut übertragen. Ein Status zeigt Verbindung, Speicherung und vom Gerät bestätigte
+regelmäßig nach dem Live S (`2ec2:0006`). Beim Verbinden wird die vollständige
+Gestaltung erneut übertragen. Ein Status zeigt Verbindung, Speicherung und bestätigte
 Übertragung an. OpenLoupe sendet beim Beenden keinen Löschbefehl. **Das hier getestete
 Live S (Firmware 0.1.4) wird nach dem Schließen der Verbindung trotzdem schwarz**,
 auch ohne explizite Abschlussnachricht. Für sichtbare Inhalte muss OpenLoupe bei
 diesem Gerät geöffnet bleiben. Es läuft kein unsichtbarer Hintergrunddienst weiter.
 Die JSON-Datei bleibt erhalten; beim nächsten Start wird die Gestaltung wiederhergestellt.
-Bei einem Stromverlust sind sie nicht dauerhaft im Gerät gespeichert.
+Die Gestaltung wird nicht dauerhaft im Gerät gespeichert.
 
 Die Anzeige nutzt RGB565 (16 Bit). Deshalb sind geringe Abweichungen zur RGB-Farbe
 im Farbwähler zu erwarten; zusätzlich unterscheiden sich die Displays physikalisch.
@@ -161,8 +161,8 @@ Kompatibilität muss am NixOS-Rechner geprüft werden. Ein Firmware-Downgrade ge
 nicht zu diesem Prototyp.
 
 GUI, JSON und Gerätekommunikation sind getrennte Module. USB-Kommunikation läuft
-in einem eigenen Thread und blockiert die Oberfläche nicht. Neue Gestaltungsstände ersetzen
-ausstehende Zwischenstände; während einer Übertragung geänderte Inhalte werden danach
+in einem eigenen Thread und blockiert die Oberfläche nicht. Neue Gestaltungsstände
+ersetzen ausstehende Zwischenstände; während einer Übertragung geänderte Inhalte werden danach
 übertragen. Der Prototyp verwendet das erste gefundene Live S.
 
 ## Entwicklung und Tests
