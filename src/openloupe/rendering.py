@@ -21,6 +21,7 @@ PADDING = 6
 TEXT_SIDE = SIDE - 2 * PADDING
 MIN_FONT_SIZE = 10
 MAX_FONT_SIZE = 26
+MAX_UNBROKEN_WORD_LENGTH = 8
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,7 @@ def _layout_text(text: str, font: QFont) -> tuple[list[QTextLayout], float, bool
     layouts = []
     height = 0.0
     for paragraph in text.split("\n"):
+        utf16 = paragraph.encode("utf-16-le")
         layout = QTextLayout(paragraph, font)
         layout.setTextOption(option)
         layouts.append(layout)
@@ -60,11 +62,25 @@ def _layout_text(text: str, font: QFont) -> tuple[list[QTextLayout], float, bool
             line.setLineWidth(TEXT_SIDE)
             line.setPosition(QPointF((TEXT_SIDE - line.naturalTextWidth()) / 2, height))
             height += line.height()
-            if height > TEXT_SIDE or line.naturalTextWidth() > TEXT_SIDE:
+            # Qt offsets count UTF-16 units; Python offsets count Unicode characters.
+            boundary = len(utf16[: (line.textStart() + line.textLength()) * 2].decode("utf-16-le"))
+            splits_short_word = _splits_short_word(paragraph, boundary)
+            if height > TEXT_SIDE or line.naturalTextWidth() > TEXT_SIDE or splits_short_word:
                 layout.endLayout()
                 return layouts, height, True
         layout.endLayout()
     return layouts, height, False
+
+
+def _splits_short_word(text: str, boundary: int) -> bool:
+    if boundary == len(text) or not boundary:
+        return False
+    if text[boundary - 1].isspace() or text[boundary].isspace():
+        return False
+    # Only inspect enough surrounding characters to distinguish short from long words.
+    left = text[max(0, boundary - MAX_UNBROKEN_WORD_LENGTH) : boundary].split()[-1]
+    right = text[boundary : boundary + MAX_UNBROKEN_WORD_LENGTH].split()[0]
+    return len(left) + len(right) <= MAX_UNBROKEN_WORD_LENGTH
 
 
 def _rgb565(image: QImage) -> bytes:

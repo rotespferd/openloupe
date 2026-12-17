@@ -153,3 +153,47 @@ def test_renderer_chooses_largest_fitting_size_including_minimum(app, monkeypatc
     sizes.clear()
     assert not render_button(ButtonAppearance(text="I")).text_overflow
     assert sizes == [26]
+
+
+@pytest.mark.parametrize(
+    "text", ["dictate", "abcdefgh", "dictate Grüße", "😀 dictate", "dictate\nGrüße"]
+)
+def test_short_words_shrink_before_breaking_inside_word(app, monkeypatch, text):
+    from openloupe import rendering
+
+    measured = []
+    original = rendering._layout_text
+
+    def layout(text, font):
+        result = original(text, font)
+        measured.append((font.pixelSize(), result))
+        return result
+
+    monkeypatch.setattr(rendering, "_layout_text", layout)
+    rendered = render_button(ButtonAppearance(text=text))
+    assert not rendered.text_overflow
+    size, (layouts, _, overflow) = measured[-1]
+    assert not overflow
+    lines = []
+    for paragraph in layouts:
+        encoded = paragraph.text().encode("utf-16-le")
+        for index in range(paragraph.lineCount()):
+            line = paragraph.lineAt(index)
+            start, end = line.textStart(), line.textStart() + line.textLength()
+            lines.append(encoded[start * 2 : end * 2].decode("utf-16-le").strip())
+    assert all(any(word in line for line in lines) for word in text.split())
+    if text in ("dictate", "abcdefgh"):
+        assert len(lines) == 1
+        if measured[0][1][2]:
+            assert size < 26
+    if "\n" in text:
+        assert len(layouts) == 2
+
+
+def test_words_from_nine_characters_can_still_wrap(app):
+    font = QFont(QGuiApplication.font())
+    font.setWeight(QFont.Weight.DemiBold)
+    font.setPixelSize(26)
+    layouts, _, overflow = _layout_text("abcdefghi", font)
+    assert not overflow
+    assert layouts[0].lineCount() > 1

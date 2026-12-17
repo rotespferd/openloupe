@@ -90,7 +90,9 @@ den Aufwand begrenzt. I/O bleibt im Worker; ein zweiter Renderthread ist nicht n
   verwenden. Pixelgrößen von 26 bis mindestens 10 absteigend prüfen und die größte
   vollständig passende Größe wählen. Das sind lokale, später leicht anpassbare Werte.
 - `QTextLayout` mit normalem Wortumbruch und Umbruch innerhalb eines Wortes bei
-  Bedarf nutzen. Manuelle Zeilenumbrüche einschließlich leerer Zeilen erhalten;
+  Bedarf nutzen. Auf Nutzerwunsch vom 2026-12-17 Wörter bis einschließlich acht
+  Zeichen zusammenhalten und zuerst die Schrift verkleinern; innerhalb eines
+  Wortes erst ab neun Zeichen umbrechen. Manuelle Zeilenumbrüche einschließlich leerer Zeilen erhalten;
   Absätze als Klartext behandeln, keine HTML-Erkennung. Gesamten Block und jede
   Zeile zentrieren. Die Layoutmessung nutzt dieselbe Schrift und dieselben Grenzen
   wie die anschließende Ausgabe; nicht die Abmessungen des Seitenleisteneditors.
@@ -234,3 +236,19 @@ Abweichungen und Abwägungen:
 - Kein Remote eingerichtet: Branch von lokalem `main` bei `8889eac` abgezweigt.
   Alle Commits auf Nutzerwunsch ohne Signatur; Signaturkonfiguration unverändert.
   Kein Push, Merge oder PR.
+
+
+### Anpassung nach Nutzerrückmeldung am 2026-12-17
+
+Kurze Wörter sollen nicht bereits nach fünf oder sechs Zeichen geteilt werden.
+Die Schriftwahl verwirft deshalb Kandidaten, die ein Wort mit bis zu acht Zeichen
+innerhalb des Wortes umbrechen. Stattdessen wird die Schrift kleiner gewählt.
+Ab neun Zeichen bleibt der automatische Umbruch innerhalb eines Wortes erlaubt;
+Wortgrenzen und manuelle Zeilenumbrüche bleiben unverändert nutzbar. Die Regel
+berücksichtigt Qt-UTF-16-Offsets auch bei Text mit Zeichen außerhalb des BMP.
+
+Regressionstests prüfen „dictate“, acht- und neunstellige Wörter, mehrere Wörter,
+Umlaute, Emoji und manuelle Umbrüche. `uv run pytest`: 95 erfolgreich; zusätzliche
+Cocoa-Prüfungen für Rendering, GUI und Texteditor: 40 erfolgreich. Ruff und
+Paketbuild erfolgreich. Die noch ausstehenden manuellen Abnahmen bleiben offen.
+Keine neue Architekturentscheidung; lokale Layoutregel auf ausdrücklichen Nutzerwunsch.

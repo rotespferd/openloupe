@@ -14,7 +14,9 @@ offenen Farbdialog und dessen Vorschaufarbe.
 
 Das Textfeld unterstützt wörtlichen Klartext, Umlaute und manuelle Zeilenumbrüche.
 Text wird automatisch umgebrochen, von 26 bis 10 Geräte-Pixeln eingepasst und
-zentriert. Passt er auch bei 10 Pixeln nicht, meldet das Textfeld ausdrücklich die
+zentriert. Wörter mit bis zu acht Zeichen bleiben dabei zusammen: Zuerst wird
+die Schrift verkleinert. Ab neun Zeichen darf auch innerhalb eines Wortes
+umgebrochen werden. Passt der Text auch bei 10 Pixeln nicht, meldet das Textfeld die
 unvollständige Anzeige; der vollständige Text bleibt gespeichert. Leerraum allein
 erscheint als leere Farbfläche. Die Vordergrundfarbe wählt automatisch Schwarz
 oder Weiß passend zum Hintergrund. Zum freien Wählen die Automatik ausschalten;
