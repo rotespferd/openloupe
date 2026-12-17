@@ -1,7 +1,7 @@
 ---
 id: 001-02
 title: Freitext und Vordergrundfarbe in Vorschau und Gerät anzeigen
-status: bereit
+status: in-arbeit
 depends_on: [001-01]          # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/001-touch-button-gestaltung.md

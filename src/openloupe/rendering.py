@@ -1,0 +1,103 @@
+"""Rasterize device-sized button content once for preview and USB output."""
+
+from dataclasses import dataclass
+
+from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetricsF,
+    QGuiApplication,
+    QImage,
+    QPainter,
+    QTextLayout,
+    QTextOption,
+)
+
+from .config import ButtonAppearance
+
+SIDE = 90
+PADDING = 6
+TEXT_SIDE = SIDE - 2 * PADDING
+MIN_FONT_SIZE = 10
+MAX_FONT_SIZE = 26
+
+
+@dataclass(frozen=True)
+class RenderedButton:
+    image: QImage
+    rgb565: bytes
+    text_overflow: bool
+
+
+def foreground_color(appearance: ButtonAppearance) -> QColor:
+    if appearance.foreground is not None:
+        return QColor(appearance.foreground)
+    color = QColor(appearance.background)
+    channels = (color.redF(), color.greenF(), color.blueF())
+    linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
+    luminance = sum(v * w for v, w in zip(linear, (0.2126, 0.7152, 0.0722), strict=True))
+    return QColor("#000000" if luminance > 0.179 else "#FFFFFF")
+
+
+def _layout_text(text: str, font: QFont) -> tuple[list[QTextLayout], float, bool]:
+    """Keep the measured layouts for drawing; stop after the first overflowing line."""
+    option = QTextOption()
+    option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+    layouts = []
+    height = 0.0
+    for paragraph in text.split("\n"):
+        layout = QTextLayout(paragraph, font)
+        layout.setTextOption(option)
+        layouts.append(layout)
+        if not paragraph:
+            height += QFontMetricsF(font).height()
+            if height > TEXT_SIDE:
+                return layouts, height, True
+            continue
+        layout.beginLayout()
+        while (line := layout.createLine()).isValid():
+            line.setLineWidth(TEXT_SIDE)
+            line.setPosition(QPointF((TEXT_SIDE - line.naturalTextWidth()) / 2, height))
+            height += line.height()
+            if height > TEXT_SIDE or line.naturalTextWidth() > TEXT_SIDE:
+                layout.endLayout()
+                return layouts, height, True
+        layout.endLayout()
+    return layouts, height, False
+
+
+def _rgb565(image: QImage) -> bytes:
+    # Read channels explicitly: QImage storage can have platform-specific byte order/padding.
+    pixels = bytearray()
+    for y in range(SIDE):
+        for x in range(SIDE):
+            pixel = image.pixel(x, y)
+            red, green, blue = (pixel >> 16) & 255, (pixel >> 8) & 255, pixel & 255
+            value = ((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)
+            pixels.extend((value & 255, value >> 8))
+    return bytes(pixels)
+
+
+def render_button(appearance: ButtonAppearance) -> RenderedButton:
+    image = QImage(SIDE, SIDE, QImage.Format.Format_RGB32)
+    image.setDevicePixelRatio(1)
+    image.fill(QColor(appearance.background))
+    overflow = False
+    if appearance.text.strip():
+        font = QFont(QGuiApplication.font())
+        font.setWeight(QFont.Weight.DemiBold)
+        for size in range(MAX_FONT_SIZE, MIN_FONT_SIZE - 1, -1):
+            font.setPixelSize(size)
+            layouts, height, overflow = _layout_text(appearance.text, font)
+            if not overflow:
+                break
+        painter = QPainter(image)
+        painter.setPen(foreground_color(appearance))
+        painter.setClipRect(QRectF(PADDING, PADDING, TEXT_SIDE, TEXT_SIDE))
+        # Overflow starts at the top so even an excessively long text has visible content.
+        origin = QPointF(PADDING, PADDING if overflow else PADDING + (TEXT_SIDE - height) / 2)
+        for layout in layouts:
+            layout.draw(painter, origin)
+        painter.end()
+    return RenderedButton(image, _rgb565(image), overflow)
