@@ -61,6 +61,8 @@ class TouchButton(QPushButton):
     def __init__(self, index: int, parent=None):
         super().__init__(parent)
         self.index = index
+        # Native button layout margins must not distort our square device-image geometry.
+        self.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
         self.setMinimumSize(76, 76)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setCheckable(True)

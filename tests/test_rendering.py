@@ -106,3 +106,50 @@ def test_unresolved_icon_does_not_change_text_layout(app):
         render_button(appearance).image
         == render_button(replace(appearance, icon="phosphor:house")).image
     )
+
+
+def test_each_line_and_complete_block_are_centered(app):
+    font = QFont(QGuiApplication.font())
+    font.setPixelSize(16)
+    layouts, height, overflow = _layout_text("Breiter\nI\nÄÖ", font)
+    assert not overflow
+    assert 0 < height <= 78
+    for layout in layouts:
+        for index in range(layout.lineCount()):
+            line = layout.lineAt(index)
+            assert line.position().x() + line.naturalTextWidth() / 2 == pytest.approx(39)
+    rendered = render_button(ButtonAppearance(background="#000000", text="Breiter\nI\nÄÖ"))
+    left, top, right, bottom = ink_bounds(rendered.image)
+    assert abs((left + right) / 2 - 44.5) <= 3
+    assert abs((top + bottom) / 2 - 44.5) <= 5
+
+
+def test_renderer_chooses_largest_fitting_size_including_minimum(app, monkeypatch):
+    from openloupe import rendering
+
+    font = QFont(QGuiApplication.font())
+    font.setWeight(QFont.Weight.DemiBold)
+    # Derive a boundary from this platform's font metrics, rather than a glyph snapshot.
+    for count in range(10, 300):
+        text = "M" * count
+        font.setPixelSize(11)
+        too_large = _layout_text(text, font)[2]
+        font.setPixelSize(10)
+        fits = not _layout_text(text, font)[2]
+        if too_large and fits:
+            break
+    else:
+        pytest.fail("No text fitting only at the minimum font size found")
+    sizes = []
+    original = rendering._layout_text
+
+    def layout(text, font):
+        sizes.append(font.pixelSize())
+        return original(text, font)
+
+    monkeypatch.setattr(rendering, "_layout_text", layout)
+    assert not render_button(ButtonAppearance(text=text)).text_overflow
+    assert sizes == list(range(26, 9, -1))
+    sizes.clear()
+    assert not render_button(ButtonAppearance(text="I")).text_overflow
+    assert sizes == [26]
