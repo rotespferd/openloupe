@@ -1,4 +1,4 @@
-"""Native Qt widgets; only the colored touch keys and control silhouettes are painted."""
+"""Native Qt widgets; shared touch content and separate control silhouettes."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from .config import ButtonAppearance, ConfigError, normalize_color, save_config, validate_buttons
 from .deck import ControlPlaceholder, DeckGridLayout, TouchButton
 from .device import DeviceWorker
+from .rendering import render_button
 
 
 class MainWindow(QMainWindow):
@@ -28,6 +29,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.config_path = config_path
         self.buttons_config = validate_buttons(buttons)
+        self.rendered = tuple(render_button(button) for button in self.buttons_config)
+        self.tiles = tuple(button.rgb565 for button in self.rendered)
         self.selected = 0
         self.revision = 0
         self.dirty = not config_path.exists()
@@ -62,9 +65,9 @@ class MainWindow(QMainWindow):
         grid.addWidget(ControlPlaceholder(True, "Drehregler Mitte links"), 1, 0)
         grid.addWidget(ControlPlaceholder(False, "Taste links"), 2, 0)
         self.buttons = []
-        for index, color in enumerate(self.colors):
+        for index, rendered in enumerate(self.rendered):
             button = TouchButton(index)
-            button.set_color(color)
+            button.set_image(rendered.image)
             button.clicked.connect(lambda checked=False, i=index: self.select_key(i))
             grid.addWidget(button, index // 5, index % 5 + 1)
             self.buttons.append(button)
@@ -114,7 +117,7 @@ class MainWindow(QMainWindow):
         self.save_timer.setSingleShot(True)
         self.save_timer.setInterval(150)
         self.save_timer.timeout.connect(self.persist)
-        self.worker = DeviceWorker(self.colors, self)
+        self.worker = DeviceWorker(self.tiles, self)
         self.worker.status_changed.connect(self.device_status)
         self.worker.synchronized.connect(self.synchronized)
         self.worker.start()
@@ -181,16 +184,19 @@ class MainWindow(QMainWindow):
         updated = validate_buttons(buttons)
         if updated == self.buttons_config:
             return
+        rendered = render_button(updated[index])
         self.buttons_config = updated
+        self.rendered = self.rendered[:index] + (rendered,) + self.rendered[index + 1 :]
+        self.tiles = self.tiles[:index] + (rendered.rgb565,) + self.tiles[index + 1 :]
         color = updated[index].background
-        self.buttons[index].set_color(color)
+        self.buttons[index].set_image(rendered.image)
         if index == self.selected and update_hex:
             self.hex.setText(color)
         self.revision += 1
         self.dirty = True
         self.saved.setText("Speichere Konfiguration …")
         self.transfer.setText("Übertragung ausstehend · erfolgt bei bestehender Verbindung sofort")
-        self.worker.set_colors(self.colors, self.revision)
+        self.worker.set_tiles(self.tiles, self.revision)
         self.save_timer.start()
 
     def persist(self) -> bool:
@@ -207,7 +213,7 @@ class MainWindow(QMainWindow):
 
     def synchronized(self, revision: int):
         if revision == self.revision:
-            self.transfer.setText("Alle Farben vom Gerät bestätigt")
+            self.transfer.setText("Gestaltung aller Touchflächen vom Gerät bestätigt")
 
     def device_status(self, message: str):
         self.connection.setText(message)

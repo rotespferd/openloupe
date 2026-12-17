@@ -1,4 +1,4 @@
-"""One background owner for the serial connection, with coalesced color updates."""
+"""One background owner for the serial connection, with coalesced pixel updates."""
 
 import threading
 import time
@@ -12,16 +12,16 @@ class DeviceWorker(QThread):
     status_changed = Signal(str)
     synchronized = Signal(int)
 
-    def __init__(self, colors: tuple[str, ...], parent=None):
+    def __init__(self, tiles: tuple[bytes, ...], parent=None):
         super().__init__(parent)
         self._stop = threading.Event()
         self._condition = threading.Condition()
-        self._colors = colors
+        self._tiles = protocol.validate_tiles(tiles)
         self._revision = 0
 
-    def set_colors(self, colors: tuple[str, ...], revision: int) -> None:
+    def set_tiles(self, tiles: tuple[bytes, ...], revision: int) -> None:
         with self._condition:
-            self._colors = colors
+            self._tiles = protocol.validate_tiles(tiles)
             self._revision = revision
             self._condition.notify_all()
 
@@ -54,10 +54,10 @@ class DeviceWorker(QThread):
                     with self._condition:
                         if sent_revision == self._revision:
                             self._condition.wait(timeout=0.25)
-                        colors, revision = self._colors, self._revision
+                        tiles, revision = self._tiles, self._revision
                     if revision != sent_revision:
-                        device.draw(colors, previous)
-                        previous, sent_revision = colors, revision
+                        device.draw(tiles, previous)
+                        previous, sent_revision = tiles, revision
                         self.status_changed.emit(f"Verbunden · Live S · Firmware {version}")
                         self.synchronized.emit(revision)
                     if time.monotonic() - last_ping >= 3:

@@ -11,7 +11,7 @@ import time
 import serial
 from serial.tools import list_ports
 
-from .config import normalize_color, validate_colors
+from .config import normalize_color
 
 VENDOR_ID = 0x2EC2
 PRODUCT_ID = 0x0006
@@ -58,14 +58,22 @@ def key_rectangle(index: int) -> tuple[int, int, int, int]:
     return 15 + (index % 5) * 90, (index // 5) * 90, 90, 90
 
 
-def screen_buffer(colors: tuple[str, ...]) -> bytes:
-    colors = validate_colors(colors)
+def validate_tiles(tiles: tuple[bytes, ...]) -> tuple[bytes, ...]:
+    if not isinstance(tiles, tuple) or len(tiles) != 15:
+        raise ValueError("Genau 15 unveränderliche Pixelkacheln erforderlich.")
+    if any(not isinstance(tile, bytes) or len(tile) != 90 * 90 * 2 for tile in tiles):
+        raise ValueError("Jede Pixelkachel muss 16.200 Bytes enthalten.")
+    return tiles
+
+
+def screen_buffer(tiles: tuple[bytes, ...]) -> bytes:
+    tiles = validate_tiles(tiles)
     rows = []
     for row in range(3):
-        line = bytes(30)  # 15 hidden pixels at either side of the display.
-        line += b"".join(rgb565(colors[row * 5 + col]) * 90 for col in range(5))
-        line += bytes(30)
-        rows.append(line * 90)
+        for y in range(90):
+            line = bytes(30)  # 15 hidden pixels at either side of the display.
+            line += b"".join(tiles[row * 5 + col][y * 180 : (y + 1) * 180] for col in range(5))
+            rows.append(line + bytes(30))
     return b"".join(rows)
 
 
@@ -150,14 +158,14 @@ class LiveS:
             raise DeviceError("Ungültige Firmware-Antwort.")
         return ".".join(str(byte) for byte in data[:3])
 
-    def draw(self, colors: tuple[str, ...], previous: tuple[str, ...] | None = None) -> None:
-        colors = validate_colors(colors)
+    def draw(self, tiles: tuple[bytes, ...], previous: tuple[bytes, ...] | None = None) -> None:
+        tiles = validate_tiles(tiles)
         if previous is None:
-            self.command(0x10, DISPLAY + struct.pack(">4H", 0, 0, 480, 270) + screen_buffer(colors))
+            self.command(0x10, DISPLAY + struct.pack(">4H", 0, 0, 480, 270) + screen_buffer(tiles))
         else:
-            for index, color in enumerate(colors):
-                if color != previous[index]:
+            previous = validate_tiles(previous)
+            for index, tile in enumerate(tiles):
+                if tile != previous[index]:
                     rectangle = struct.pack(">4H", *key_rectangle(index))
-                    pixels = rgb565(color) * (90 * 90)
-                    self.command(0x10, DISPLAY + rectangle + pixels)
+                    self.command(0x10, DISPLAY + rectangle + tile)
         self.command(0x0F, DISPLAY)

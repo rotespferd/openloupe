@@ -29,18 +29,50 @@ def test_geometry_and_rgb565_colors():
     assert protocol.rgb565("#FFFFFF") == b"\xff\xff"
 
 
+def patterned_tile(index):
+    tile = bytearray(protocol.rgb565(f"#{index * 0x111111:06X}") * 8100)
+    for (x, y), color in zip(
+        [(0, 0), (89, 0), (0, 89), (89, 89)],
+        ["#FF0000", "#00FF00", "#0000FF", "#FFFF00"],
+        strict=True,
+    ):
+        start = (y * 90 + x) * 2
+        tile[start : start + 2] = protocol.rgb565(color)
+    return bytes(tile)
+
+
 def test_full_frame_maps_each_key_and_blacks_margins():
-    colors = tuple(f"#{index * 0x111111:06X}" for index in range(15))
-    pixels = protocol.screen_buffer(colors)
+    tiles = tuple(patterned_tile(index) for index in range(15))
+    pixels = protocol.screen_buffer(tiles)
     assert len(pixels) == 480 * 270 * 2
-    for index, color in enumerate(colors):
+    for index, tile in enumerate(tiles):
         x, y, _, _ = protocol.key_rectangle(index)
-        for dx, dy in [(0, 0), (89, 89), (45, 45)]:
-            start = ((y + dy) * 480 + x + dx) * 2
-            assert pixels[start : start + 2] == protocol.rgb565(color)
+        for dy in range(90):
+            start = ((y + dy) * 480 + x) * 2
+            assert pixels[start : start + 180] == tile[dy * 180 : (dy + 1) * 180]
     for y in range(270):
         assert pixels[y * 960 : y * 960 + 30] == bytes(30)
         assert pixels[y * 960 + 930 : (y + 1) * 960] == bytes(30)
+
+
+@pytest.mark.parametrize(
+    "tiles",
+    [
+        (),
+        (bytes(16200),) * 14,
+        (bytes(16200),) * 16,
+        (bytes(16199),) * 15,
+        (bytes(16201),) * 15,
+        (bytearray(16200),) * 15,
+        ("#FF0000",) * 15,
+        [bytes(16200)] * 15,
+    ],
+)
+def test_invalid_tiles_are_rejected_before_io(tiles):
+    with pytest.raises(ValueError):
+        protocol.screen_buffer(tiles)
+    with pytest.raises(ValueError):
+        protocol.LiveS("/dev/test").draw(tiles)
 
 
 class SerialSimulator:
@@ -86,14 +118,18 @@ def test_handshake_acks_input_ignored_and_partial_update(monkeypatch):
     device.connect()
     port = device.port
     assert device.version() == "0.2.23"
-    colors = ("#FF0000",) * 15
-    device.draw(colors)
+    tiles = tuple(patterned_tile(index) for index in range(15))
+    device.draw(tiles)
     assert [packet[1] for packet in port.packets] == [7, 0x10, 0x0F]
     assert port.packets[1][3:13] == b"\x00M" + struct.pack(">4H", 0, 0, 480, 270)
-    changed = colors[:7] + ("#00FF00",) + colors[8:]
-    device.draw(changed, colors)
+    changed = tiles[:7] + (tiles[7][:200] + b"\x34\x12" + tiles[7][202:],) + tiles[8:]
+    device.draw(changed, tiles)
     assert port.packets[-2][3:13] == b"\x00M" + struct.pack(">4H", 195, 90, 90, 90)
     assert len(port.packets[-2]) == 13 + 90 * 90 * 2
+    assert port.packets[-2][13:] == changed[7]
+    device.draw(changed, changed)
+    assert port.packets[-1][1] == 0x0F
+    assert port.packets[-2][1] == 0x0F
     device.close()
     assert not port.is_open
 
