@@ -1,7 +1,7 @@
 ---
 id: 001-02
 title: Freitext und Vordergrundfarbe in Vorschau und Gerät anzeigen
-status: in-arbeit
+status: umgesetzt
 depends_on: [001-01]          # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/001-touch-button-gestaltung.md
@@ -180,9 +180,11 @@ Die Implementierung bleibt innerhalb der bereits deklarierten PySide6-Versionen.
 
 ## Abnahmestand am 2026-12-17
 
-Die Umsetzung ist implementiert und committet. Status bleibt `in-arbeit`, weil die
-vorgesehene manuelle Sichtprüfung am Live S sowie NixOS/Sway noch aussteht.
-Die automatisierten Nachweise ersetzen diese Plattform- und Lesbarkeitsprüfung nicht.
+Die Umsetzung ist implementiert und committet. Der Nutzer hat den Plan nach den
+Anpassungen an Wortumbruch und Bildschirmvorschau am 2026-12-17 abgenommen und
+den Status `umgesetzt` sowie den Merge nach `main` ausdrücklich freigegeben.
+Die nachstehend dokumentierten Grenzen der Plattformprüfung bleiben erhalten;
+sie blockieren den Abschluss auf ausdrücklichen Nutzerwunsch nicht.
 
 | Kriterium | Nachweis | Ergebnis |
 | --- | --- | --- |
@@ -281,3 +283,13 @@ Prüfstand nach dieser Anpassung: 98 Tests erfolgreich, zusätzlich 43 Cocoa-Tes
 Ruff und Paketbuild erfolgreich. Ein Vorher-/Nachher-Vergleich für 24 Kombinationen
 aus Text und Farben bestätigt bytegleiches RGB565, identische Gerätebilder und
 denselben Overflow-Status.
+
+
+### Abschluss und Nutzerabnahme am 2026-12-17
+
+Der Nutzer bestätigt nach der Korrektur der Bildschirmvorschau „Passt jetzt“ und
+weist ausdrücklich an, den Plan auf `umgesetzt` zu setzen und nach `main` zu mergen.
+Die Wortumbrüche sowie die scharfe Schrift auf dem Gerät waren bereits bestätigt.
+Status: `umgesetzt`. Die nicht durchgeführten NixOS-/Sway-Prüfungen bleiben als
+Prüfgrenze dokumentiert; ihre Durchführung wird durch die Abnahme nicht behauptet.
+Abschlusscommit und Merge erfolgen ohne Signatur. Kein Push.
