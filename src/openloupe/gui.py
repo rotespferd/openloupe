@@ -22,6 +22,7 @@ from .config import ButtonAppearance, ConfigError, normalize_color, save_config,
 from .deck import ControlPlaceholder, DeckGridLayout, TouchButton
 from .device import DeviceWorker
 from .rendering import render_button
+from .text_editor import ButtonTextEditor
 
 
 class MainWindow(QMainWindow):
@@ -95,6 +96,19 @@ class MainWindow(QMainWindow):
         picker = QPushButton("Farbe wählen …")
         picker.clicked.connect(lambda: self.open_picker(self.selected))
         editor.addWidget(picker)
+        self.text_editor = ButtonTextEditor()
+        self.text_editor.text_edited.connect(
+            lambda index, text: self.set_button(
+                index, replace(self.buttons_config[index], text=text)
+            )
+        )
+        self.text_editor.foreground_edited.connect(
+            lambda index, color: self.set_button(
+                index, replace(self.buttons_config[index], foreground=color)
+            )
+        )
+        editor.addWidget(self.text_editor)
+        self.text_editor.show_button(0, self.buttons_config[0], self.rendered[0].text_overflow)
         editor.addStretch()
         self.buttons[0].setChecked(True)
 
@@ -132,6 +146,9 @@ class MainWindow(QMainWindow):
         self.selection.setText(f"Touchfläche {index + 1}")
         with QSignalBlocker(self.hex):
             self.hex.setText(self.colors[index])
+        self.text_editor.show_button(
+            index, self.buttons_config[index], self.rendered[index].text_overflow
+        )
 
     def open_picker(self, index: int):
         self.select_key(index)
@@ -190,8 +207,10 @@ class MainWindow(QMainWindow):
         self.tiles = self.tiles[:index] + (rendered.rgb565,) + self.tiles[index + 1 :]
         color = updated[index].background
         self.buttons[index].set_image(rendered.image)
-        if index == self.selected and update_hex:
-            self.hex.setText(color)
+        if index == self.selected:
+            if update_hex:
+                self.hex.setText(color)
+            self.text_editor.show_button(index, updated[index], rendered.text_overflow)
         self.revision += 1
         self.dirty = True
         self.saved.setText("Speichere Konfiguration …")
@@ -225,6 +244,7 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.config_path.parent)))
 
     def closeEvent(self, event):
+        self.text_editor.reject_picker()
         if self.dialog is not None:
             self.dialog.reject()
         self.save_timer.stop()
