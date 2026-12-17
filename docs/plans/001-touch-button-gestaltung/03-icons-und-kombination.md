@@ -1,7 +1,7 @@
 ---
 id: 001-03
 title: Icons durchsuchen und allein oder mit Text darstellen
-status: in-arbeit
+status: umgesetzt
 depends_on: [001-02]          # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/001-touch-button-gestaltung.md
@@ -219,8 +219,11 @@ funktionieren, auch wenn die aktuelle Dokumentation neuer ist.
 
 Implementierung auf `feat/001-03-icons-und-kombination`, ausgehend vom lokalen
 `main` bei `2c3a206`. Kein Remote konfiguriert; ein Abgleich war nicht möglich.
-Alle Codeblöcke sind ohne Signatur committet. Der Status bleibt `in-arbeit`,
-weil die unten genannten realen Plattform- und Hardwareprüfungen fehlen.
+Alle Codeblöcke sind ohne Signatur committet. Der Nutzer hat das Ergebnis am
+2026-12-17 mit „Sieht alles gut aus, Aufgabe ist erledigt“ abgenommen. Der Plan
+ist damit `umgesetzt`. Die nachfolgend als offen verzeichneten Plattform- und
+Hardwareprüfungen bleiben als nicht nachgewiesen dokumentiert; aus der Abnahme
+wird kein zusätzlicher technischer Prüfnachweis abgeleitet.
 
 | Covers | Nachweis | Stand |
 | --- | --- | --- |
