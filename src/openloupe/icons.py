@@ -1,6 +1,7 @@
 """Offline icon identities and search data; resources never come from user paths."""
 
 import json
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from importlib.resources import files
 
@@ -23,7 +24,9 @@ class IconEntry:
 
 
 class IconCatalog:
-    def __init__(self, entries=None, aliases=None):
+    def __init__(
+        self, entries: Iterable[IconEntry] | None = None, aliases: Mapping[str, str] | None = None
+    ):
         self._root = files("openloupe").joinpath("resources/icons")
         if entries is None:
             data = json.loads(self._root.joinpath("catalog.json").read_text(encoding="utf-8"))
@@ -52,10 +55,7 @@ class IconCatalog:
         entry = self.resolve(icon_id)
         if entry is None:
             return None
-        return self._svg(entry.resource)
-
-    def _svg(self, resource: str) -> bytes | None:
         try:
-            return self._root.joinpath(resource).read_bytes()
-        except (FileNotFoundError, OSError):
+            return self._root.joinpath(entry.resource).read_bytes()
+        except OSError:
             return None

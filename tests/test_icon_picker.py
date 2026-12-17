@@ -57,6 +57,18 @@ def test_cancel_close_and_search_enter_do_not_select(app):
         dialog.reject()
 
 
+def test_keyboard_activation_confirms_once(app):
+    dialog = IconPickerDialog(IconCatalog(), "phosphor:house")
+    selected = []
+    dialog.icon_selected.connect(selected.append)
+    dialog.show()
+    dialog.view.setFocus()
+    app.processEvents()
+    QTest.keyClick(dialog.view, Qt.Key.Key_Return)
+    assert selected == ["phosphor:house"]
+    assert dialog.result() == dialog.DialogCode.Accepted
+
+
 def test_large_catalog_is_lazy_and_thumbnail_cache_bounded(app):
     catalog = IconCatalog(
         [

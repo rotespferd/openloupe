@@ -78,6 +78,25 @@ def test_combined_overflow_does_not_paint_over_icon(app):
     )
 
 
+@pytest.mark.parametrize("width,height", [(200, 50), (50, 200)])
+def test_combined_elongated_icon_keeps_proportions_and_edges(app, width, height):
+    result = render_button(
+        ButtonAppearance(background="#000000", text="I", icon="phosphor:test"),
+        rectangle(width, height),
+    )
+    points = [
+        (x, y)
+        for y in range(50)
+        for x in range(90)
+        if result.image.pixelColor(x, y).name() != "#000000"
+    ]
+    xs, ys = zip(*points, strict=True)
+    ink_width, ink_height = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+    assert max(ink_width, ink_height) == 40
+    assert min(ink_width, ink_height) in (10, 11)
+    assert abs((min(xs) + max(xs)) / 2 - 44.5) <= 0.5
+
+
 def test_missing_invalid_and_empty_text_fall_back_without_content_loss(app):
     appearance = ButtonAppearance(text="Hello", icon="phosphor:test")
     for svg in (None, b"invalid", b'<svg xmlns="http://www.w3.org/2000/svg"/>'):
@@ -107,3 +126,19 @@ def test_icon_and_text_share_manual_and_automatic_color(app):
             for y in range(65, 80)
             for x in range(20, 70)
         )
+
+
+def test_svg_transparency_and_holes_survive_recoloring(app):
+    from PySide6.QtGui import QColor
+
+    from openloupe.svg import icon_image
+
+    svg = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <path fill="red" fill-rule="evenodd" opacity="0.5"
+        d="M0 0H100V100H0Z M25 25H75V75H25Z"/>
+    </svg>"""
+    image = icon_image(svg, 100, QColor("#00ff00"))
+    assert image.pixelColor(50, 50).alpha() == 0
+    edge = image.pixelColor(5, 5)
+    assert edge.name() == "#00ff00"
+    assert 126 <= edge.alpha() <= 128

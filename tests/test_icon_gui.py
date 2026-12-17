@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from PySide6.QtGui import QImage, QPainter
+from PySide6.QtGui import QImage, QPainter, QPalette
 from PySide6.QtTest import QTest
 
 from openloupe import protocol
@@ -54,6 +54,12 @@ def test_selection_and_cancel_never_mutate_assignment(window):
     dialog.reject()
     assert window.buttons_config == previous
     assert window.revision == revision
+    window.icon_editor.choose.click()
+    old_dialog = window.icon_editor.dialog
+    window.select_key(1)
+    assert window.icon_editor.dialog is None
+    old_dialog.icon_selected.emit("phosphor:arrow-up")
+    assert window.buttons_config == previous
     for index in (5, 0, 9):
         window.select_key(index)
         assert window.icon_editor.icon_id == previous[index].icon
@@ -69,6 +75,7 @@ def test_position_and_foreground_controls_update_both_contents(window):
     assert window.buttons_config[0].text_position == "above"
     assert window.tiles[0] != below
     window.set_color(0, "#000000")
+    assert window.icon_editor.preview.palette().color(QPalette.ColorRole.Window).name() == "#000000"
     white_ink = window.tiles[0]
     window.text_editor.automatic.setChecked(False)
     window.text_editor.hex_edited("#00FF00")

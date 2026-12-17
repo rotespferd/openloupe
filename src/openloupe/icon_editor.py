@@ -1,7 +1,7 @@
 """Icon assignment and text-position controls for one selected touch button."""
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
-from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QColor, QPalette, QPixmap
 from PySide6.QtWidgets import QComboBox, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .config import ButtonAppearance
@@ -28,6 +28,8 @@ class ButtonIconEditor(QWidget):
         self.name.setWordWrap(True)
         layout.addWidget(self.name)
         self.preview = QLabel()
+        self.preview.setFixedSize(48, 48)
+        self.preview.setAutoFillBackground(True)
         layout.addWidget(self.preview)
         self.missing = QLabel("Icon nicht verfügbar. Bitte ein anderes Icon auswählen.")
         self.missing.setWordWrap(True)
@@ -59,7 +61,11 @@ class ButtonIconEditor(QWidget):
         self.remove.setEnabled(self.icon_id is not None)
         self.missing.setVisible(rendered.icon_missing)
         self.preview.clear()
+        self.preview.setVisible(entry is not None and not rendered.icon_missing)
         if entry and not rendered.icon_missing:
+            palette = self.preview.palette()
+            palette.setColor(QPalette.ColorRole.Window, QColor(appearance.background))
+            self.preview.setPalette(palette)
             self.preview.setPixmap(
                 QPixmap.fromImage(
                     icon_image(self.catalog.svg(self.icon_id), 48, foreground_color(appearance))
@@ -72,7 +78,9 @@ class ButtonIconEditor(QWidget):
         self.reject_picker()
         index = self.index
         dialog = IconPickerDialog(self.catalog, self.icon_id, self)
-        dialog.icon_selected.connect(lambda icon_id: self.icon_edited.emit(index, icon_id))
+        dialog.icon_selected.connect(
+            lambda icon_id: self.icon_edited.emit(index, icon_id) if self.dialog is dialog else None
+        )
         dialog.finished.connect(lambda: self.picker_closed(dialog))
         dialog.finished.connect(dialog.deleteLater)
         self.dialog = dialog
