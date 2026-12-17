@@ -1,7 +1,7 @@
 ---
 id: 001-03
 title: Icons durchsuchen und allein oder mit Text darstellen
-status: bereit
+status: in-arbeit
 depends_on: [001-02]          # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/001-touch-button-gestaltung.md

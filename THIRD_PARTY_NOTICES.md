@@ -24,3 +24,18 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+# Bundled icon catalogs
+
+Phosphor Core 2.1.1 (Bold): https://github.com/phosphor-icons/core — MIT.
+The full license is in `openloupe/resources/icons/phosphor/LICENSE`.
+
+Simple Icons 16.41.0: https://github.com/simple-icons/simple-icons — project CC0.
+This does not imply that individual brand icons are CC0. Individual source URLs,
+available licenses, aliases and brand guidelines are preserved in each catalog
+entry's `upstream` data. Read the bundled `simple-icons/DISCLAIMER.md` and
+`simple-icons/LICENSE.md`; trademarks and brand guidelines remain applicable.
+
+`openloupe/resources/icons/manifest.json` records pinned archives, SHA-256 checksums,
+versions and file counts. `scripts/import_icons.py` deliberately imports local
+archives; application startup and package builds never download icon resources.
