@@ -1,8 +1,11 @@
 import os
+import sys
+import time
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from openloupe import protocol  # noqa: E402
@@ -23,3 +26,29 @@ def window(app, tmp_path, monkeypatch):
     yield widget
     widget.close()
     app.processEvents()
+
+
+@pytest.fixture
+def wait_until(app):
+    """Process Qt events until the condition holds, failing after a generous limit."""
+
+    def wait(condition, timeout=10.0):
+        deadline = time.monotonic() + timeout
+        while not condition():
+            assert time.monotonic() < deadline, "Timed out waiting for condition"
+            QTest.qWait(10)
+
+    return wait
+
+
+@pytest.fixture
+def make_script(tmp_path):
+    """Create an executable Python script; /bin/bash is unavailable in the Nix sandbox."""
+
+    def make(body, name="skript.py"):
+        path = tmp_path / name
+        path.write_text(f"#!{sys.executable}\n{body}\n", encoding="utf-8")
+        path.chmod(0o755)
+        return path
+
+    return make
