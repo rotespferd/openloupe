@@ -1,11 +1,11 @@
 # OpenLoupe
 
-Ein kleiner Open-Source-Prototyp zur Gestaltung statischer Touch-Buttons auf dem
+Ein kleiner Open-Source-Prototyp zur Gestaltung und Belegung der Touch-Buttons auf dem
 **Loupedeck Live S**, für macOS und Linux. Python, PySide6 / Qt Widgets, MIT-Lizenz.
 
 Die GUI zeigt 15 Touchflächen in drei Zeilen und fünf Spalten, links zwei Drehregler
 und eine Taste, rechts drei Tasten. Anklicken wählt eine Touchfläche aus; rechts
-zeigt die Seitenleiste Hintergrundfarbe, Text, Icon, Vordergrundfarbe und
+zeigt die Seitenleiste Aktion, Hintergrundfarbe, Text, Icon, Vordergrundfarbe und
 Textposition. Bei wenig Fensterhöhe lässt sich die Seitenleiste scrollen. Für Farben
 gibt es HEX-Eingaben und einen Farbwähler (auf macOS den Systemdialog, unter Linux je
 nach Qt-Plattformintegration). Gültige Änderungen werden sofort übertragen und
@@ -47,9 +47,34 @@ Markenlogos werden einfarbig dargestellt. Die Vorschau und das Gerät verwenden
 denselben Aufbau. Alle Katalogdaten und SVGs gehören zur Installation; Start,
 Bearbeitung und Build benötigen keine Internetverbindung für Icons.
 Nicht im mitgelieferten Stand vorhandene Logos können nicht importiert werden.
-Drehregler, physische Tasten und Touch-Eingaben lösen
+Drehregler, physische Tasten und Touch-Eingaben am Gerät lösen noch
 keine Aktionen aus; ihre RGB-Beleuchtung wird nicht verändert. Es gibt keine
-Animationen, Profile, Hintergrunddienste oder Funktionszuweisungen.
+Animationen, Profile oder Hintergrunddienste.
+
+## Aktionen
+
+Jede Touchfläche hat genau eine Aktion: „Keine“, „Programm starten“ oder „Skript
+starten“. **Aktionen starten derzeit nur über „Jetzt ausführen“ in der Seitenleiste**,
+auch ohne Gerät; die Auslösung per Berührung folgt. Darunter erscheint das Ergebnis
+oder die Fehlerursache. Befehl, Pfad und Argumente gelten erst nach abgeschlossener
+Eingabe, also mit der Eingabetaste, beim Verlassen des Felds, beim Wechsel der
+Touchfläche, bei „Jetzt ausführen“ oder beim Schließen. Ein Wechsel der Aktion
+verwirft deren bisherige Einstellungen, erhält aber Text, Icon und Farben.
+
+- **Programm starten:** ein freier Befehl mit Argumenten, etwa
+  `notify-send "Pause machen"`. Anführungszeichen halten Argumente zusammen. Es gibt
+  keine Shell: Pipes, `&&`, Variablen und `~` werden nicht ausgewertet. Gemeldet wird
+  nur, ob der Start gelang.
+- **Skript starten:** eine vorhandene Datei, optional mit Argumenten. Gespeichert wird
+  der absolute Pfad, nicht der Inhalt; Änderungen an der Datei wirken beim nächsten
+  Lauf. Ein Exit-Code ungleich 0 gilt als Fehler. Solange das Skript läuft, startet
+  derselbe Button keine zweite Instanz.
+
+Skripte müssen ausführbar sein (`chmod +x skript.sh`) und in der ersten Zeile ihren
+Interpreter nennen. Unter NixOS fehlt `/bin/bash`; `#!/usr/bin/env bash` funktioniert
+dort und unter macOS. Programme und Skripte laufen mit den Rechten des Nutzers im
+Home-Verzeichnis, ihre Ausgaben werden verworfen. Sie laufen nach dem Schließen von
+OpenLoupe weiter.
 
 ## macOS
 
@@ -111,26 +136,32 @@ Wayland-Modus explizit mit `QT_QPA_PLATFORM=wayland` auswählen.
 - Linux: `${XDG_CONFIG_HOME:-~/.config}/openloupe/config.json`
 - Alternativer Pfad: `openloupe --config /pfad/zur/config.json`
 
-Die Datei verwendet Schema-Version 2:
+Die Datei verwendet Schema-Version 3:
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "device": "loupedeck-live-s",
+  "vibration": true,
   "buttons": [
     {
       "background": "#FF0000",
       "text": "",
       "icon": null,
       "foreground": null,
-      "text_position": "below"
+      "text_position": "below",
+      "action": {
+        "type": "script",
+        "path": "/home/ich/backup.sh",
+        "arguments": "--quick"
+      }
     }
   ]
 }
 ```
 
 Das Beispiel zeigt einen Button; eine gültige Datei enthält **genau 15** solcher
-Objekte, von oben links nach rechts, dann die mittlere und untere Zeile. Alle fünf
+Objekte, von oben links nach rechts, dann die mittlere und untere Zeile. Alle
 Felder sind Pflichtfelder; zusätzliche Felder werden abgewiesen. Farben werden als
 `#RRGGBB` normalisiert. `foreground: null` steht für automatische Kontrastwahl,
 `icon: null` für kein Icon. Icon-Kennungen haben die Form `phosphor:<name>` oder
@@ -142,12 +173,29 @@ Upstream-Slugs stehen im Ressourcen-Katalog. Unbekannte oder nicht mehr verfügb
 Kennungen bleiben gespeichert. Die Seitenleiste meldet das fehlende Icon; Text
 und Hintergrund bleiben sichtbar. Ein anderes Icon wird nur ausdrücklich gewählt.
 
-Bisherige Version-1-Dateien mit `colors` werden beim Laden verlustfrei übernommen:
-Reihenfolge und alle 15 Farben bleiben gleich, Text und Icon zunächst leer.
+`action` nennt in `type` ausdrücklich den Aktionstyp und enthält genau dessen Felder:
+
+| `type` | Weitere Felder |
+| --- | --- |
+| `none` | keine |
+| `program` | `app`: Anwendungskennung oder `null`; `command`: Befehl. Höchstens eines davon ist gefüllt. |
+| `script` | `path`: absoluter Pfad oder leer; `arguments`: Argumente als Text |
+
+`app` und `vibration` sind für kommende Funktionen vorgesehen und noch nicht
+einstellbar; eine eingetragene Anwendung wird als nicht verfügbar gemeldet. Weitere
+Aktionstypen können hinzukommen, ohne vorhandene Belegungen zu ändern. Dateien mit
+unbekanntem Typ werden abgelehnt und nicht überschrieben.
+
+**Eine Konfiguration enthält auszuführende Befehle. Fremde Konfigurationsdateien sind
+deshalb wie fremde Skripte zu behandeln und vor der Verwendung zu prüfen.**
+
+Dateien der Versionen 1 und 2 werden beim Laden verlustfrei übernommen: Reihenfolge
+und Gestaltung bleiben gleich, alle Aktionen stehen auf „Keine“. Bei Version 1 mit
+`colors` sind Text und Icon zunächst leer.
 Unverändertes Öffnen und Schließen lässt die vorhandene Datei bytegleich.
-**Erst eine tatsächliche Bearbeitung schreibt Version 2; ältere OpenLoupe-Versionen
+**Erst eine tatsächliche Bearbeitung schreibt Version 3; ältere OpenLoupe-Versionen
 können diese Datei danach nicht mehr lesen.** Eine automatische Rückmigration gibt
-es nicht. Eine fehlende Konfiguration wird mit Standardwerten als Version 2 angelegt.
+es nicht. Eine fehlende Konfiguration wird mit Standardwerten als Version 3 angelegt.
 
 Die Datei wird nach Änderungen atomar ersetzt. Defekte oder unbekannte
 Konfigurationen werden beim Start gemeldet und nicht überschrieben. Externe
@@ -183,7 +231,7 @@ Linux-Probleme mit Firmware 0.2.26 bei bestimmten Geräten; die tatsächliche
 Kompatibilität muss am NixOS-Rechner geprüft werden. Ein Firmware-Downgrade gehört
 nicht zu diesem Prototyp.
 
-GUI, JSON und Gerätekommunikation sind getrennte Module. USB-Kommunikation läuft
+GUI, JSON, Prozessstart und Gerätekommunikation sind getrennte Module. USB-Kommunikation läuft
 in einem eigenen Thread und blockiert die Oberfläche nicht. Neue Gestaltungsstände
 ersetzen ausstehende Zwischenstände; während einer Übertragung geänderte Inhalte werden danach
 übertragen. Der Prototyp verwendet das erste gefundene Live S.

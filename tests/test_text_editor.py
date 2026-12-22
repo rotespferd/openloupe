@@ -23,7 +23,7 @@ def test_text_input_is_live_literal_and_preserved_after_restart(window, app):
     QTest.qWait(250)
     assert not window.dirty
     loaded = load_config(window.config_path)
-    assert loaded == window.buttons_config
+    assert loaded.buttons == window.buttons_config
     restored = MainWindow(window.config_path, loaded)
     try:
         restored.select_key(3)
@@ -162,4 +162,4 @@ def test_text_save_failure_does_not_claim_success_from_device_ack(window, monkey
         assert window.dirty
         assert window.config_path.read_bytes() == original
     assert window.persist()
-    assert load_config(window.config_path)[0].text == "Nicht verlieren"
+    assert load_config(window.config_path).buttons[0].text == "Nicht verlieren"
