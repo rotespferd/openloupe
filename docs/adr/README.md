@@ -20,6 +20,7 @@ Vergleich durch implementierte Prototypen oder Benchmarks hat nicht stattgefunde
 | [0005](0005-foreground-process-lifecycle.md) | Geräteverbindung an den Lebenszyklus der Desktop-Anwendung binden | accepted |
 | [0006](0006-uv-and-nix-distribution.md) | Python-Paket mit uv sowie Nix-Flake für NixOS/Sway | accepted |
 | [0007](0007-button-appearance-config-and-icon-identities.md) | Versionierte Button-Gestaltung mit dauerhaften Icon-Kennungen | accepted |
+| [0008](0008-typed-button-actions-config.md) | Typisierte Button-Aktionen in Schema-Version 3 | accepted |
 
 ## Neue Entscheidungen dokumentieren
 
