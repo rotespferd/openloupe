@@ -10,6 +10,8 @@ from typing import Literal
 
 from platformdirs import user_config_path
 
+from .errors import ConfigError
+
 KEY_COUNT = 15
 DEFAULT_COLORS = ("#202020",) * KEY_COUNT
 
@@ -24,10 +26,6 @@ class ButtonAppearance:
 
 
 DEFAULT_BUTTONS = (ButtonAppearance(),) * KEY_COUNT
-
-
-class ConfigError(ValueError):
-    pass
 
 
 def normalize_color(value: str) -> str:
