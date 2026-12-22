@@ -52,11 +52,9 @@ und Einstellungen werden bis dahin nicht angeboten.
 
 - **Hardware:** Touch-Paketformat und Vibration stammen aus der Protokollreferenz und
   sind am Live S nicht geprüft. 002-02 beginnt deshalb mit dieser Prüfung.
-- **Fehlschlagende Tests auf dem Ausgangsstand:** Unter `nix develop` schlagen bei
-  `641b83a` zwei von 126 Tests fehl:
-  `test_icon_rendering.py::test_combination_is_centered_separated_and_smaller[above]`
-  und `test_rendering.py::test_each_line_and_complete_block_are_centered`. Letzterer
-  weicht um weniger als 0,01 Pixel ab. Das sind Altfehler, können aber `nix build`
-  scheitern lassen, weil das Paket die Tests ausführt.
+- **Behobene Altfehler:** Bei `641b83a` schlugen unter `nix develop` zwei
+  Zentrierungstests in `test_icon_rendering.py` und `test_rendering.py` fehl. Ursache
+  waren schriftabhängige beziehungsweise zu enge Prüfungen, nicht der Renderer. Seit der
+  Korrektur vor Beginn von 002-01 sind keine Altfehler mehr bekannt.
 - **Teilweise getippte Eingaben:** Ausgabe-Skripte starten nach Änderungen von selbst.
   Felder dürfen ihre Werte deshalb erst nach abgeschlossener Eingabe übernehmen (002-01).

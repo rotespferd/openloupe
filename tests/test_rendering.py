@@ -117,7 +117,9 @@ def test_each_line_and_complete_block_are_centered(app):
     for layout in layouts:
         for index in range(layout.lineCount()):
             line = layout.lineAt(index)
-            assert line.position().x() + line.naturalTextWidth() / 2 == pytest.approx(39)
+            # Qt stores line positions in steps of 1/64 pixel.
+            center = line.position().x() + line.naturalTextWidth() / 2
+            assert center == pytest.approx(39, abs=1 / 64)
     rendered = render_button(ButtonAppearance(background="#000000", text="Breiter\nI\nÄÖ"))
     left, top, right, bottom = ink_bounds(rendered.image)
     assert abs((left + right) / 2 - 44.5) <= 3

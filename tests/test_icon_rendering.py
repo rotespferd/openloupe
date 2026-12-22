@@ -56,7 +56,12 @@ def test_combination_is_centered_separated_and_smaller(app, position):
         assert max(text_rows) + 4 < min(icon_rows)
     else:
         assert max(icon_rows) + 4 < min(text_rows)
-    assert abs((min(icon_rows + text_rows) + max(icon_rows + text_rows)) / 2 - 44.5) <= 4
+    # Center the line box, not the glyph ink: ink offsets depend on the installed font.
+    margin = (90 - 40 - 4 - result._height) / 2
+    icon_margin = 90 - 1 - max(icon_rows) if position == "above" else min(icon_rows)
+    assert icon_margin == pytest.approx(margin, abs=1)
+    assert min(text_rows) >= margin - 1
+    assert max(text_rows) <= 90 - margin
     # The same painting method feeds the device raster and enlarged preview.
     preview = QImage(90, 90, QImage.Format.Format_RGB32)
     painter = QPainter(preview)
