@@ -18,6 +18,14 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
+@pytest.fixture(autouse=True)
+def home(tmp_path_factory, monkeypatch):
+    """Actions run in the home directory, which does not exist in the Nix sandbox."""
+    path = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(path))
+    return path
+
+
 @pytest.fixture
 def window(app, tmp_path, monkeypatch):
     # Every test is offline; tests must never discover or write to real hardware.

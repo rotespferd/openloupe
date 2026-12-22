@@ -11,6 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from .actions import Action, ProgramAction, ScriptAction, is_complete
+from .launch_environment import launch_environment
 
 POLL_INTERVAL_MS = 50
 
@@ -147,6 +148,7 @@ def _spawn(command: list[str]) -> subprocess.Popen:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             cwd=home,
+            env=launch_environment(),
             start_new_session=True,
         )
     except ValueError as error:
@@ -156,7 +158,7 @@ def _spawn(command: list[str]) -> subprocess.Popen:
 def _program_exists(program: str) -> bool:
     if os.path.dirname(program):
         return (Path.home() / program).is_file()
-    return shutil.which(program) is not None
+    return shutil.which(program, path=launch_environment().get("PATH")) is not None
 
 
 def _missing_interpreter(path: str) -> str:

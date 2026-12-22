@@ -1,7 +1,5 @@
 import json
-import os
 import shlex
-from pathlib import Path
 
 import pytest
 
@@ -58,7 +56,7 @@ def run(runner, results, wait_until):
 
 
 def test_command_keeps_quoted_argument_and_does_not_use_a_shell(
-    run, make_script, tmp_path, wait_until
+    run, make_script, tmp_path, home, wait_until
 ):
     script, target = make_script(WRITE_ARGUMENTS), tmp_path / "result.json"
     command = f'{shlex.quote(str(script))} {shlex.quote(str(target))} "zwei Worte" && x'
@@ -66,7 +64,7 @@ def test_command_keeps_quoted_argument_and_does_not_use_a_shell(
     wait_until(target.exists)
     assert json.loads(target.read_text()) == {
         "arguments": ["zwei Worte", "&&", "x"],
-        "cwd": os.path.realpath(Path.home()),
+        "cwd": str(home.resolve()),
     }
 
 
@@ -153,6 +151,12 @@ def test_unusable_input_is_reported_as_result(run, action, message):
     result = run(action)
     assert not result.ok
     assert message in result.message
+
+
+def test_missing_home_is_not_reported_as_missing_program(run, monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path / "missing"))
+    result = run(ProgramAction(command="true"))
+    assert result == ActionResult(False, f"Home-Verzeichnis nicht gefunden: {tmp_path / 'missing'}")
 
 
 def test_incomplete_actions_never_start(runner):
