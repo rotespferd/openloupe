@@ -10,7 +10,7 @@ from .gui import MainWindow
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Statische Button-Gestaltung für das Loupedeck Live S"
+        description="Button-Gestaltung und Aktionen für das Loupedeck Live S"
     )
     parser.add_argument("--config", type=Path, help="Alternativer Pfad zur JSON-Konfiguration")
     args = parser.parse_args()
@@ -19,7 +19,7 @@ def main() -> int:
     app.setOrganizationName("OpenLoupe")
     path = (args.config or default_config_path()).expanduser().resolve()
     try:
-        buttons = load_config(path)
+        configuration = load_config(path)
     except (OSError, ConfigError) as error:
         QMessageBox.critical(
             None,
@@ -27,6 +27,6 @@ def main() -> int:
             f"{error}\n\nDie vorhandene Datei wurde nicht verändert.",
         )
         return 1
-    window = MainWindow(path, buttons)
+    window = MainWindow(path, configuration)
     window.show()
     return app.exec()

@@ -4,7 +4,14 @@ from PySide6.QtGui import QImage, QPainter, QPalette
 from PySide6.QtTest import QTest
 
 from openloupe import protocol
-from openloupe.config import DEFAULT_BUTTONS, ButtonAppearance, load_config, save_config
+from openloupe.config import (
+    DEFAULT_ACTIONS,
+    DEFAULT_BUTTONS,
+    ButtonAppearance,
+    Configuration,
+    load_config,
+    save_config,
+)
 from openloupe.gui import MainWindow
 from openloupe.icon_picker import ENTRY_ROLE
 from openloupe.icons import IconCatalog
@@ -114,7 +121,7 @@ def test_complete_offline_restart_and_simulated_device_output(window, app, monke
     window.text_editor.hex_edited("#FFFFFF")
     QTest.qWait(250)
     expected = window.buttons_config
-    assert load_config(window.config_path) == expected
+    assert load_config(window.config_path).buttons == expected
     widget = MainWindow(window.config_path, load_config(window.config_path))
     widget.worker.stop()
     widget.worker.wait()
@@ -180,6 +187,6 @@ def test_both_namespaces_positions_and_alias_identity_roundtrip(tmp_path):
         for position in ("above", "below"):
             appearance = ButtonAppearance(icon=icon, text="Grüße", text_position=position)
             path = tmp_path / "config.json"
-            save_config(path, (appearance,) * 15)
-            assert load_config(path) == (appearance,) * 15
-            assert alias_catalog.svg(load_config(path)[0].icon)
+            save_config(path, Configuration((appearance,) * 15, DEFAULT_ACTIONS))
+            assert load_config(path).buttons == (appearance,) * 15
+            assert alias_catalog.svg(load_config(path).buttons[0].icon)

@@ -19,7 +19,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .config import ButtonAppearance, ConfigError, normalize_color, save_config, validate_buttons
+from .config import (
+    ButtonAppearance,
+    ConfigError,
+    Configuration,
+    normalize_color,
+    save_config,
+    validate_buttons,
+)
 from .deck import ControlPlaceholder, DeckGridLayout, TouchButton
 from .device import DeviceWorker
 from .icon_editor import ButtonIconEditor
@@ -29,10 +36,12 @@ from .text_editor import ButtonTextEditor
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, config_path: Path, buttons: tuple[ButtonAppearance, ...]):
+    def __init__(self, config_path: Path, configuration: Configuration):
         super().__init__()
         self.config_path = config_path
-        self.buttons_config = validate_buttons(buttons)
+        self.buttons_config = configuration.buttons
+        self.actions = configuration.actions
+        self.vibration = configuration.vibration
         self.icon_catalog = IconCatalog()
         self.rendered = tuple(
             render_button(button, self.icon_catalog.svg(button.icon))
@@ -250,7 +259,10 @@ class MainWindow(QMainWindow):
     def persist(self) -> bool:
         try:
             if self.dirty:
-                save_config(self.config_path, self.buttons_config)
+                save_config(
+                    self.config_path,
+                    Configuration(self.buttons_config, self.actions, self.vibration),
+                )
             self.dirty = False
             self.saved.setText("Konfiguration lokal gespeichert")
             self.saved.setToolTip(str(self.config_path))

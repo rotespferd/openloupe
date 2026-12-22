@@ -10,6 +10,7 @@ from typing import Literal
 
 from platformdirs import user_config_path
 
+from .actions import Action, NoAction, action_data, parse_action
 from .errors import ConfigError
 
 KEY_COUNT = 15
@@ -74,39 +75,101 @@ def validate_buttons(value: object) -> tuple[ButtonAppearance, ...]:
     return tuple(buttons)
 
 
+def validate_actions(value: object) -> tuple[Action, ...]:
+    if not isinstance(value, (list, tuple)) or len(value) != KEY_COUNT:
+        raise ConfigError("Die Konfiguration muss genau 15 Aktionen enthalten.")
+    if not all(isinstance(action, Action) for action in value):
+        raise ConfigError("Ungültige Button-Aktion.")
+    return tuple(value)
+
+
+@dataclass(frozen=True)
+class Configuration:
+    """The complete desired state; appearance and action of a button share its index."""
+
+    buttons: tuple[ButtonAppearance, ...]
+    actions: tuple[Action, ...]
+    vibration: bool = True
+
+    def __post_init__(self):
+        object.__setattr__(self, "buttons", validate_buttons(self.buttons))
+        object.__setattr__(self, "actions", validate_actions(self.actions))
+        if not isinstance(self.vibration, bool):
+            raise ConfigError("Die Vibrationseinstellung muss true oder false sein.")
+
+
+DEFAULT_ACTIONS = (NoAction(),) * KEY_COUNT
+DEFAULT_CONFIGURATION = Configuration(DEFAULT_BUTTONS, DEFAULT_ACTIONS)
+
+
 def default_config_path() -> Path:
     return user_config_path("openloupe", appauthor=False) / "config.json"
 
 
-def load_config(path: Path) -> tuple[ButtonAppearance, ...]:
+def load_config(path: Path) -> Configuration:
     try:
         content = path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        return DEFAULT_BUTTONS
+        return DEFAULT_CONFIGURATION
     except UnicodeError as error:
         raise ConfigError(f"{path}: Die Konfiguration muss UTF-8-kodiert sein.") from error
     try:
         data = json.loads(content)
         if not isinstance(data, dict) or type(data.get("version")) is not int:
             raise ConfigError("Ungültiges Konfigurationsformat.")
-        if data["version"] not in (1, 2) or data.get("device") != "loupedeck-live-s":
+        if data["version"] not in (1, 2, 3) or data.get("device") != "loupedeck-live-s":
             raise ConfigError("Unbekannte Konfigurationsversion oder unbekanntes Gerät.")
         if data["version"] == 1:
-            return tuple(
-                ButtonAppearance(background=color) for color in validate_colors(data.get("colors"))
-            )
-        if set(data) != {"version", "device", "buttons"}:
-            raise ConfigError("Unbekannte oder fehlende Konfigurationsfelder.")
-        return validate_buttons(data.get("buttons"))
+            return _import_v1(data)
+        if data["version"] == 2:
+            return _import_v2(data)
+        return _parse_v3(data)
     except (ValueError, TypeError) as error:
         raise ConfigError(f"{path}: {error}") from error
 
 
-def save_config(path: Path, buttons: tuple[ButtonAppearance, ...]) -> None:
+def _import_v1(data: dict) -> Configuration:
+    colors = validate_colors(data.get("colors"))
+    return Configuration(
+        tuple(ButtonAppearance(background=color) for color in colors), DEFAULT_ACTIONS
+    )
+
+
+def _import_v2(data: dict) -> Configuration:
+    _require_fields(data, {"version", "device", "buttons"})
+    return Configuration(validate_buttons(data["buttons"]), DEFAULT_ACTIONS)
+
+
+def _parse_v3(data: dict) -> Configuration:
+    _require_fields(data, {"version", "device", "vibration", "buttons"})
+    entries = data["buttons"]
+    if not isinstance(entries, list) or not all(
+        isinstance(entry, dict) and "action" in entry for entry in entries
+    ):
+        raise ConfigError("Jeder Button muss Gestaltung und Aktion enthalten.")
+    return Configuration(
+        buttons=validate_buttons(
+            [{key: value for key, value in entry.items() if key != "action"} for entry in entries]
+        ),
+        actions=tuple(parse_action(entry["action"]) for entry in entries),
+        vibration=data["vibration"],
+    )
+
+
+def _require_fields(data: dict, names: set[str]) -> None:
+    if set(data) != names:
+        raise ConfigError("Unbekannte oder fehlende Konfigurationsfelder.")
+
+
+def save_config(path: Path, configuration: Configuration) -> None:
     data = {
-        "version": 2,
+        "version": 3,
         "device": "loupedeck-live-s",
-        "buttons": [asdict(button) for button in validate_buttons(buttons)],
+        "vibration": configuration.vibration,
+        "buttons": [
+            {**asdict(button), "action": action_data(action)}
+            for button, action in zip(configuration.buttons, configuration.actions, strict=True)
+        ],
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     # A sibling temporary file keeps os.replace atomic on the same filesystem.

@@ -19,7 +19,7 @@ def test_offline_edit_persists_and_layout_matches_device(window):
     window.hex_edited("#12")
     assert window.colors[14] == "#ABCDEF"
     window.persist()
-    assert load_config(window.config_path)[14].background == "#ABCDEF"
+    assert load_config(window.config_path).buttons[14].background == "#ABCDEF"
     assert window.buttons[14].isChecked()
     assert window.selection.text() == "Touchfläche 15"
 
@@ -32,7 +32,7 @@ def test_picker_live_preview_and_cancel_restore(window):
     window.dialog.reject()
     assert window.colors[4] == DEFAULT_COLORS[4]
     window.persist()
-    assert load_config(window.config_path) == DEFAULT_BUTTONS
+    assert load_config(window.config_path).buttons == DEFAULT_BUTTONS
 
 
 def test_old_ack_does_not_claim_latest_colors_synced(window):
@@ -164,8 +164,8 @@ def test_existing_v1_is_unchanged_until_edit_and_preserves_positions(app, tmp_pa
         widget.hex_edited("#ABCDEF")
     finally:
         widget.close()
-    loaded = load_config(path)
-    assert json.loads(path.read_text())["version"] == 2
+    loaded = load_config(path).buttons
+    assert json.loads(path.read_text())["version"] == 3
     assert [button.background for button in loaded] == colors[:7] + ["#ABCDEF"] + colors[8:]
     assert all(button.text == "" and button.icon is None for button in loaded)
     app.processEvents()
@@ -188,7 +188,7 @@ def test_background_change_preserves_other_fields_and_worker_tiles(window, monke
     assert window.buttons_config[5] == replace(appearance, background="#ABCDEF")
     assert sent == [(window.tiles, window.revision)]
     window.persist()
-    assert load_config(window.config_path) == window.buttons_config
+    assert load_config(window.config_path).buttons == window.buttons_config
 
 
 def test_save_failure_keeps_window_open_and_dirty(window, monkeypatch):
@@ -219,7 +219,7 @@ def test_hex_typing_saves_automatically_after_valid_input(window):
     assert window.colors[6] == "#12ABEF"
     QTest.qWait(250)
     assert not window.dirty
-    assert load_config(window.config_path) == window.buttons_config
+    assert load_config(window.config_path).buttons == window.buttons_config
 
 
 def test_preview_and_worker_share_single_render_output(window, monkeypatch):
