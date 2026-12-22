@@ -19,6 +19,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .action_editor import ButtonActionEditor
+from .actions import Action
 from .config import (
     ButtonAppearance,
     ConfigError,
@@ -32,6 +34,7 @@ from .device import DeviceWorker
 from .icon_editor import ButtonIconEditor
 from .icons import IconCatalog
 from .rendering import render_button
+from .runner import ActionResult, ActionRunner
 from .text_editor import ButtonTextEditor
 
 
@@ -48,6 +51,10 @@ class MainWindow(QMainWindow):
             for button in self.buttons_config
         )
         self.tiles = tuple(button.rgb565 for button in self.rendered)
+        # Runtime results only; never written to the configuration.
+        self.action_status: dict[int, str] = {}
+        self.runner = ActionRunner(self)
+        self.runner.finished.connect(self.action_finished)
         self.selected = 0
         self.revision = 0
         self.dirty = not config_path.exists()
@@ -95,7 +102,7 @@ class MainWindow(QMainWindow):
             grid.setColumnStretch(col, 1)
         content.addWidget(deck, 1)
 
-        self.sidebar = QGroupBox("Gestaltung")
+        self.sidebar = QGroupBox("Aktion und Gestaltung")
         self.sidebar.setMaximumWidth(250)
         content.addWidget(self.sidebar)
         sidebar_layout = QVBoxLayout(self.sidebar)
@@ -108,6 +115,11 @@ class MainWindow(QMainWindow):
         editor = QVBoxLayout(controls)
         self.selection = QLabel("Touchfläche 1")
         editor.addWidget(self.selection)
+        self.action_editor = ButtonActionEditor()
+        self.action_editor.action_edited.connect(self.set_action)
+        self.action_editor.run_requested.connect(self.run_action)
+        self.action_editor.show_button(0, self.actions[0], "")
+        editor.addWidget(self.action_editor)
         editor.addWidget(QLabel("Hintergrundfarbe (HEX):"))
         self.hex = QLineEdit(self.colors[0])
         self.hex.setMaxLength(7)
@@ -174,6 +186,7 @@ class MainWindow(QMainWindow):
         self.persist()
 
     def select_key(self, index: int):
+        self.action_editor.commit()
         if index != self.selected and self.dialog is not None:
             self.dialog.reject()
         self.selected = index
@@ -186,6 +199,9 @@ class MainWindow(QMainWindow):
             index, self.buttons_config[index], self.rendered[index].text_overflow
         )
         self.icon_editor.show_button(index, self.buttons_config[index], self.rendered[index])
+        self.action_editor.show_button(
+            index, self.actions[index], self.action_status.get(index, "")
+        )
 
     def open_picker(self, index: int):
         self.select_key(index)
@@ -250,10 +266,38 @@ class MainWindow(QMainWindow):
             self.text_editor.show_button(index, updated[index], rendered.text_overflow)
             self.icon_editor.show_button(index, updated[index], rendered)
         self.revision += 1
-        self.dirty = True
-        self.saved.setText("Speichere Konfiguration …")
         self.transfer.setText("Übertragung ausstehend · erfolgt bei bestehender Verbindung sofort")
         self.worker.set_tiles(self.tiles, self.revision)
+        self.schedule_save()
+
+    def set_action(self, index: int, action: Action):
+        if action == self.actions[index]:
+            return
+        self.runner.forget(index)
+        self.action_status.pop(index, None)
+        self.actions = self.actions[:index] + (action,) + self.actions[index + 1 :]
+        if index == self.selected:
+            self.action_editor.show_button(index, action, "")
+        self.schedule_save()
+
+    def run_action(self, index: int):
+        if self.runner.run(index, self.actions[index]):
+            self.set_action_status(index, "Läuft …")
+
+    def action_finished(self, index: int, action: Action, result: ActionResult):
+        if action == self.actions[index]:
+            self.set_action_status(
+                index, result.message if result.ok else f"Fehler: {result.message}"
+            )
+
+    def set_action_status(self, index: int, status: str):
+        self.action_status[index] = status
+        if index == self.selected:
+            self.action_editor.show_status(status)
+
+    def schedule_save(self):
+        self.dirty = True
+        self.saved.setText("Speichere Konfiguration …")
         self.save_timer.start()
 
     def persist(self) -> bool:
@@ -285,6 +329,8 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.config_path.parent)))
 
     def closeEvent(self, event):
+        self.action_editor.commit()
+        self.action_editor.reject_picker()
         self.icon_editor.reject_picker()
         self.text_editor.reject_picker()
         if self.dialog is not None:
@@ -299,6 +345,7 @@ class MainWindow(QMainWindow):
             )
             event.ignore()
             return
+        self.runner.shutdown()
         self.worker.stop()
         # Serial reads are bounded and observe the stop event. Never destroy a running QThread.
         self.worker.wait()
