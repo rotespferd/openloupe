@@ -1,7 +1,7 @@
 ---
 id: 002-01
 title: Befehle und Skripte zuweisen, speichern und testen
-status: in-arbeit
+status: umgesetzt
 depends_on: []                # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/002-button-aktionen.md
