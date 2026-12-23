@@ -9,6 +9,14 @@ Halte die Zahl aktiver ADRs klein. Ein ADR ist das Ergebnis einer Abwägung,
 kein automatisches Nebenprodukt einer Codeänderung oder Technologiewahl.
 Ein begründetes „kein ADR erforderlich“ ist ein vollständiges Ergebnis.
 
+Halte Werkzeugausgaben klein: Suche mit engen Begriffen und lass dir nur die
+Zeilen oder den Abschnitt ausgeben, die du brauchst. Weite die Suche erst aus,
+wenn der erste Blick nicht reicht. Deine Recherche sieht später niemand: Was
+davon für die Entscheidung zählt, muss im ADR oder in deiner Begründung stehen.
+
+Gehört ein Zitat oder Codeblock zu einem Listenpunkt, rücke ihn unter diesem
+Punkt ein, damit die Liste zusammenhängend bleibt.
+
 ## Kontext und vorhandene Entscheidungen
 
 Lies den [ADR-Index](../../../docs/adr/README.md), thematisch passende ADRs

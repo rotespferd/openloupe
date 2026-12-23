@@ -14,6 +14,10 @@ Eine Spec ist eine verlässliche Grundlage für alles Weitere. Deshalb gibt es n
 
 Ein Entwurf mit Lücken ist kein drittes Ergebnis. Schreibe auch keinen Code, keinen Implementierungsplan und keine Aufgabenliste.
 
+Halte Werkzeugausgaben klein, wenn du im Projekt nachsiehst: Suche mit engen Begriffen und lass dir nur die Zeilen oder den Abschnitt ausgeben, die du brauchst. Weite die Suche erst aus, wenn der erste Blick nicht reicht. Den Chatverlauf und relevante ADRs wertest du trotzdem vollständig aus. Deine Recherche sieht später niemand: Was davon für das Vorhaben zählt, muss in der Spec stehen.
+
+Gehört ein Zitat oder Codeblock zu einem Listenpunkt, rücke ihn unter diesem Punkt ein, damit die Liste zusammenhängend bleibt.
+
 ## Ablauf
 
 ### 1. Chatverlauf auswerten

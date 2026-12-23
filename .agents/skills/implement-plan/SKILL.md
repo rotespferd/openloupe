@@ -9,6 +9,8 @@ Setze genau einen Implementationsplan um. Die Spec sagt, **was** entstehen soll,
 
 Du triffst dabei viele kleine Entscheidungen selbst. **Neue Architekturentscheidungen triffst du nicht**, sondern hältst an und legst sie dem Nutzer vor.
 
+Sag dem Nutzer in ein bis zwei Sätzen, was du vorhast, bevor du anfängst. Gib ihm während der Arbeit zusammen mit dem nächsten Werkzeugaufruf einen kurzen Zwischenstand, wenn du einen größeren neuen Abschnitt beginnst, dein Vorgehen änderst oder etwas Langsames startest. Das ist reine Information: Warte danach nicht auf eine Antwort.
+
 ## Ablauf
 
 ### 1. Startbedingungen prüfen

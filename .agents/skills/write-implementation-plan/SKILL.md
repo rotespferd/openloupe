@@ -11,6 +11,10 @@ Das Ergebnis sind ein oder mehrere Implementationspläne und bei Bedarf ADR-Vors
 
 Schreibe in diesem Schritt keinen Produktivcode. Wie die Umsetzung abläuft und wer dabei den Status pflegt, regelt nicht dieser Skill, sondern der Umsetzungsschritt. Nimm solche allgemeinen Arbeitsregeln nicht in die Pläne auf.
 
+Halte Werkzeugausgaben klein: Suche mit engen Begriffen und lass dir nur die Zeilen oder den Abschnitt ausgeben, die du brauchst. Weite die Suche erst aus, wenn der erste Blick nicht reicht. Was dieser Skill ausdrücklich vollständig lesen lässt, liest du vollständig. Deine Recherche sieht später niemand: Was du herausfindest und für die Umsetzung zählt, muss im Plan stehen.
+
+Gehört ein Zitat oder Codeblock zu einem Listenpunkt, rücke ihn unter diesem Punkt ein, damit die Liste zusammenhängend bleibt.
+
 ## Ablauf
 
 ### 1. Spec lesen
