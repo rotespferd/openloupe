@@ -1,7 +1,7 @@
 ---
 id: 002-03
 title: Skriptausgaben regelmäßig aktualisiert anzeigen
-status: bereit
+status: in-arbeit
 depends_on: [002-02]          # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/002-button-aktionen.md
