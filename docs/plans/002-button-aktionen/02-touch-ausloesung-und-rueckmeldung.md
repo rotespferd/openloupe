@@ -1,7 +1,7 @@
 ---
 id: 002-02
 title: Aktionen am Gerät auslösen und rückmelden
-status: bereit
+status: in-arbeit
 depends_on: [002-01]          # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/002-button-aktionen.md
@@ -59,15 +59,19 @@ und geht an den Worker, setzt aber niemals `dirty`.
 
 ## Schnittstellen und Daten
 
-### Protokoll laut Referenz, am Gerät zu bestätigen
+### Protokoll, am Live S mit Firmware 0.1.4 geprüft
 
 | Zweck | Befehl | Daten nach den drei Kopfbytes |
 | --- | --- | --- |
-| Berührung oder Bewegung | `0x4D` | Byte 1–2 x, Byte 3–4 y (jeweils Big Endian), Byte 5 Touch-ID |
+| Berührung oder Bewegung | `0x4D` | Byte 0 Touch-ID, Byte 1–2 x, Byte 3–4 y (jeweils Big Endian), Byte 5 Messwert |
 | Loslassen | `0x6D` | wie oben |
 | Vibration | `0x1B` | ein Byte Muster, `0x01` für kurz |
 
-Das Gerät sendet `0x4D` beim Halten wiederholt. Nur das erste Paket einer noch nicht
+Die Referenz liest Byte 5 als Touch-ID. Am Gerät ändert sich dieser Wert aber während
+einer Berührung, vermutlich ist es Druck oder Kontaktfläche; zwei gleichzeitige Finger
+unterscheiden sich in Byte 0. `0x1B` wird innerhalb von etwa 1 ms bestätigt.
+
+Das Gerät sendet `0x4D` bei jeder Bewegung erneut. Nur das erste Paket einer noch nicht
 aktiven Touch-ID gilt als Beginn; `0x6D` gibt sie frei. Bewegt sich der Finger auf eine
 andere Fläche, löst diese nichts aus.
 
