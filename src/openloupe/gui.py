@@ -107,7 +107,8 @@ class MainWindow(QMainWindow):
         content.addWidget(deck, 1)
 
         self.sidebar = QGroupBox("Aktion und Gestaltung")
-        self.sidebar.setMaximumWidth(250)
+        # The width must not depend on which settings the selected action hides.
+        self.sidebar.setFixedWidth(250)
         content.addWidget(self.sidebar)
         sidebar_layout = QVBoxLayout(self.sidebar)
         scroll = QScrollArea()

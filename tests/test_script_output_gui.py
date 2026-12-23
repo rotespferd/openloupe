@@ -9,6 +9,7 @@ from fake_device import FakeDevice
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QScrollArea
 
 from openloupe import protocol
 from openloupe.actions import NoAction, OutputAction, ProgramAction, ScriptAction
@@ -94,6 +95,15 @@ def test_sidebar_shows_only_what_applies_to_each_action(window):
     assert not window.icon_editor.isHidden()
     window.select_key(3)
     assert window.icon_editor.isHidden()
+
+
+def test_sidebar_fits_its_content_for_every_action(window, app):
+    window.show()
+    scroll = window.sidebar.findChild(QScrollArea)
+    for name in ("none", "program", "script", "output"):
+        choose_type(window, name)
+        app.processEvents()
+        assert scroll.widget().width() <= scroll.viewport().width()
 
 
 def test_click_on_the_preview_runs_nothing(window, make_script, tmp_path):
