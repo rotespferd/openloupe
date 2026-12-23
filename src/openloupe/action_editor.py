@@ -9,22 +9,40 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
-from .actions import ACTION_TYPES, Action, NoAction, ProgramAction, ScriptAction, is_complete
+from .actions import (
+    ACTION_TYPES,
+    MAX_INTERVAL_S,
+    MIN_INTERVAL_S,
+    Action,
+    NoAction,
+    OutputAction,
+    ProgramAction,
+    ScriptAction,
+    is_complete,
+)
 from .errors import ConfigError
 
 INCOMPLETE_HINTS = {
     ProgramAction.type: "Bitte einen Befehl eingeben.",
     ScriptAction.type: "Bitte ein Skript auswählen.",
+    OutputAction.type: "Bitte ein Skript auswählen.",
 }
 
 
 class _ActionTypeSelector(QComboBox):
     def wheelEvent(self, event):
         # Scrolling the sidebar must not replace an assigned action.
+        event.ignore()
+
+
+class _IntervalField(QSpinBox):
+    def wheelEvent(self, event):
+        # Scrolling the sidebar must not change the interval and restart the script.
         event.ignore()
 
 
@@ -40,6 +58,7 @@ class ButtonActionEditor(QWidget):
         self.action: Action = NoAction()
         self.dialog = None
         self._status_text = ""
+        self._input_error = ""
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(QLabel("Aktion:"))
@@ -47,6 +66,7 @@ class ButtonActionEditor(QWidget):
         self.type.addItem("Keine", NoAction.type)
         self.type.addItem("Programm starten", ProgramAction.type)
         self.type.addItem("Skript starten", ScriptAction.type)
+        self.type.addItem("Skriptausgabe anzeigen", OutputAction.type)
         self.type.setAccessibleName("Aktion der Touchfläche")
         self.type.currentIndexChanged.connect(self._type_changed)
         layout.addWidget(self.type)
@@ -64,6 +84,15 @@ class ButtonActionEditor(QWidget):
         )
         layout.addWidget(self.script_fields)
 
+        self.interval = _IntervalField()
+        self.interval.setRange(MIN_INTERVAL_S, MAX_INTERVAL_S)
+        self.interval.setSuffix(" s")
+        self.interval.setKeyboardTracking(False)
+        self.interval.setAccessibleName("Aktualisierungsintervall in Sekunden")
+        self.interval.valueChanged.connect(self.commit)
+        self.interval_fields = self._field_group("Aktualisieren alle:", self.interval)
+        layout.addWidget(self.interval_fields)
+
         self.run = QPushButton("Jetzt ausführen")
         self.run.clicked.connect(self._run_clicked)
         layout.addWidget(self.run)
@@ -80,12 +109,18 @@ class ButtonActionEditor(QWidget):
         with QSignalBlocker(self.type):
             self.type.setCurrentIndex(self.type.findData(action.type))
         self._fill(self.command, action.command if isinstance(action, ProgramAction) else "")
-        script = action if isinstance(action, ScriptAction) else ScriptAction()
+        uses_script = isinstance(action, ScriptAction | OutputAction)
+        script = action if uses_script else ScriptAction()
         self._fill(self.path, script.path)
         self._fill(self.arguments, script.arguments)
+        if isinstance(action, OutputAction):
+            with QSignalBlocker(self.interval):
+                self.interval.setValue(action.interval)
         self.program_fields.setVisible(isinstance(action, ProgramAction))
-        self.script_fields.setVisible(isinstance(action, ScriptAction))
+        self.script_fields.setVisible(uses_script)
+        self.interval_fields.setVisible(isinstance(action, OutputAction))
         self._update_run_button()
+        self._input_error = ""
         self.show_status(status)
 
     def show_status(self, status: str):
@@ -93,18 +128,22 @@ class ButtonActionEditor(QWidget):
         if not status and not is_complete(self.action):
             status = INCOMPLETE_HINTS.get(self.action.type, "")
         self._status_text = status
-        self._set_status_label(status)
+        self._update_status_label()
 
     def commit(self) -> bool:
         """Publish pending input; return False if it is invalid and was not accepted."""
+        with QSignalBlocker(self.interval):
+            self.interval.interpretText()  # Typed digits only count once input is finished.
         try:
             action = self._entered_action()
         except ConfigError as error:
-            self._set_status_label(str(error))
+            self._input_error = str(error)
+            self._update_status_label()
             return False
-        if isinstance(action, ScriptAction):
+        if isinstance(action, ScriptAction | OutputAction):
             self._fill(self.path, action.path)
-        self._set_status_label(self._status_text)
+        self._input_error = ""
+        self._update_status_label()
         if action != self.action:
             self.action_edited.emit(self.index, action)
         return True
@@ -142,9 +181,16 @@ class ButtonActionEditor(QWidget):
             case ProgramAction():
                 return ProgramAction(command=self.command.text())
             case ScriptAction():
-                return ScriptAction(os.path.expanduser(self.path.text()), self.arguments.text())
+                return ScriptAction(self._entered_path(), self.arguments.text())
+            case OutputAction():
+                return OutputAction(
+                    self._entered_path(), self.arguments.text(), self.interval.value()
+                )
             case _:
                 return self.action
+
+    def _entered_path(self) -> str:
+        return os.path.expanduser(self.path.text())
 
     def _type_changed(self):
         action_type = ACTION_TYPES[self.type.currentData()]
@@ -161,7 +207,9 @@ class ButtonActionEditor(QWidget):
             startable = True  # Clicking explains what is wrong with the input.
         self.run.setEnabled(startable)
 
-    def _set_status_label(self, text: str):
+    def _update_status_label(self):
+        # Results of a refreshing script must not replace what is wrong with the input.
+        text = self._input_error or self._status_text
         self.status.setText(text)
         self.status.setVisible(bool(text))
 
