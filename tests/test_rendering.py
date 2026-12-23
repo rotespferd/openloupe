@@ -1,11 +1,11 @@
 from dataclasses import replace
 
 import pytest
-from PySide6.QtGui import QFont, QGuiApplication, QImage, QPainter
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter
 
 from openloupe.config import ButtonAppearance
 from openloupe.protocol import rgb565
-from openloupe.rendering import _layout_text, foreground_color, render_button
+from openloupe.rendering import _layout_text, _rgb565, foreground_color, render_button
 
 
 def ink_bounds(image, background="#000000"):
@@ -217,3 +217,18 @@ def test_highlight_is_visible_everywhere_and_identical_in_preview(app, backgroun
     painter.end()
     assert preview == highlighted.image
     assert render_button(appearance).rgb565 == normal.rgb565
+
+
+def test_rgb565_truncates_every_channel_without_dithering(app):
+    image = QImage(3, 256, QImage.Format.Format_RGB32)  # Odd width: Qt pads its rows.
+    for level in range(256):
+        for x, color in enumerate(
+            (QColor(level, 0, 255 - level), QColor(0, level, 0), QColor(level, level, level))
+        ):
+            image.setPixelColor(x, level, color)
+    expected = [
+        rgb565(image.pixelColor(x, y).name())
+        for y in range(image.height())
+        for x in range(image.width())
+    ]
+    assert _rgb565(image) == b"".join(expected)
