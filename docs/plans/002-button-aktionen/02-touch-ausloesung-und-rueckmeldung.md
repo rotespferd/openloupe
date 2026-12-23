@@ -1,7 +1,7 @@
 ---
 id: 002-02
 title: Aktionen am Gerät auslösen und rückmelden
-status: in-arbeit
+status: umgesetzt
 depends_on: [002-01]          # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/002-button-aktionen.md
