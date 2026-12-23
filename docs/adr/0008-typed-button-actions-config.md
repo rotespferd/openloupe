@@ -69,8 +69,9 @@ Versionen 1 und 2 bytegleich lässt und erst eine Änderung Version 3 schreibt.
 `output` kam mit [002-03](../plans/002-button-aktionen/03-skriptausgabe-anzeigen.md) wie
 vorgesehen ohne neue Schema-Version hinzu.
 
-Noch nicht implementiert sind Auflösung und Start von Anwendungen über ihre Kennung
-([002-04](../plans/002-button-aktionen/04-installierte-programme.md)). Sie sind
+`applications.py` löst Anwendungskennungen erst beim Start auf
+([002-04](../plans/002-button-aktionen/04-installierte-programme.md)). `test_runner.py`
+prüft, dass ein geänderter Startbefehl ohne neue Zuweisung gilt. Der Start am Gerät ist
 zusätzlich unter macOS und NixOS/Sway manuell zu prüfen.
 
 ## Pros and Cons of the Options

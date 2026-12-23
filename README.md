@@ -61,7 +61,7 @@ sie nur aus. OpenLoupe muss dafür geöffnet oder minimiert sein.
 Beim Antippen leuchtet der Button kurz auf, und das Gerät vibriert. Das gilt auch, wenn
 sein Skript noch läuft und deshalb nicht erneut startet. „Vibration beim Antippen“
 unter den Touchflächen schaltet die Vibration für alle Buttons ab. Touchflächen ohne
-Aktion oder ohne eingetragenen Befehl reagieren nicht. Schlägt ein Programm- oder
+Aktion oder ohne ausgewähltes Programm oder Skript reagieren nicht. Schlägt ein Programm- oder
 Skriptstart fehl, zeigt der Button 3 Sekunden lang „Fehler“ und danach wieder seine
 Gestaltung. Ergebnis oder
 Fehlerursache stehen in der Seitenleiste unter „Jetzt ausführen“.
@@ -71,8 +71,9 @@ Eingabe, also mit der Eingabetaste, beim Verlassen des Felds, beim Wechsel der
 Touchfläche, bei „Jetzt ausführen“ oder beim Schließen. Ein Wechsel der Aktion
 verwirft deren bisherige Einstellungen, erhält aber Text, Icon und Farben.
 
-- **Programm starten:** ein freier Befehl mit Argumenten, etwa
-  `notify-send "Pause machen"`. Anführungszeichen halten Argumente zusammen. Es gibt
+- **Programm starten:** eine [installierte Anwendung](#installierte-anwendungen) oder ein
+  freier Befehl mit Argumenten, etwa `notify-send "Pause machen"`. Eines ersetzt das
+  andere. Anführungszeichen halten Argumente zusammen. Es gibt für Befehle
   keine Shell: Pipes, `&&`, Variablen und `~` werden nicht ausgewertet. Gemeldet wird
   nur, ob der Start gelang.
 - **Skript starten:** eine vorhandene Datei, optional mit Argumenten. Gespeichert wird
@@ -87,6 +88,30 @@ Interpreter nennen. Unter NixOS fehlt `/bin/bash`; `#!/usr/bin/env bash` funktio
 dort und unter macOS. Programme und Skripte laufen mit den Rechten des Nutzers im
 Home-Verzeichnis. Mit „Programm starten“ und „Skript starten“ gestartete laufen nach dem
 Schließen von OpenLoupe weiter, ihre Ausgaben werden verworfen.
+
+### Installierte Anwendungen
+
+„Anwendung auswählen …“ öffnet eine durchsuchbare, nach Namen sortierte Liste. Alle
+Suchwörter müssen im Namen vorkommen, Groß- und Kleinschreibung spielt keine Rolle. Der
+Tooltip nennt die Kennung und unterscheidet gleichnamige Anwendungen. Erst „Auswählen“
+oder das Aktivieren eines Eintrags ändert die Zuweisung. Die Liste wird bei jedem Öffnen
+neu gelesen:
+
+- **Linux:** `.desktop`-Einträge aus `applications` unter `$XDG_DATA_HOME` und
+  `$XDG_DATA_DIRS`, einschließlich Flatpak- und Nix-Anwendungen, sofern deren
+  Verzeichnisse dort stehen. Einträge, die auch das Anwendungsmenü ausblendet, und solche
+  ohne Startbefehl (`Exec`) fehlen.
+- **macOS:** Anwendungen aus `/Applications`, `~/Applications` und
+  `/System/Applications` samt Unterordnern.
+
+Gespeichert wird nur die Kennung; der Startbefehl wird bei jedem Start neu ermittelt und
+übersteht so Updates. Eine nicht mehr installierte Anwendung bleibt zugewiesen und
+erscheint mit ihrer Kennung und einem Hinweis. Unter Linux gilt ein im Eintrag genanntes
+Arbeitsverzeichnis statt des Home-Verzeichnisses.
+
+**Terminal-Anwendungen** wie `htop` benötigen unter Linux `xdg-terminal-exec`. Fehlt es,
+meldet OpenLoupe das beim Start. Alternativ das Terminal als freien Befehl angeben, etwa
+`konsole -e htop`.
 
 ### Skriptausgaben
 
@@ -237,9 +262,9 @@ und Hintergrund bleiben sichtbar. Ein anderes Icon wird nur ausdrücklich gewäh
 | `script` | `path`: absoluter Pfad oder leer; `arguments`: Argumente als Text |
 | `output` | wie `script`, zusätzlich `interval`: ganze Sekunden von 1 bis 86400 |
 
-`vibration` schaltet die Vibration beim Antippen für alle Buttons. `app` ist für eine
-kommende Funktion vorgesehen und noch nicht einstellbar; eine eingetragene Anwendung
-wird als nicht verfügbar gemeldet. Weitere
+`vibration` schaltet die Vibration beim Antippen für alle Buttons. `app` enthält unter
+Linux die ID der Desktop-Datei, etwa `org.kde.kate.desktop`, unter macOS die Bundle-ID,
+etwa `com.apple.TextEdit`. Kennungen sind nicht zwischen beiden übertragbar. Weitere
 Aktionstypen können hinzukommen, ohne vorhandene Belegungen zu ändern. Dateien mit
 unbekanntem Typ werden abgelehnt und nicht überschrieben.
 
