@@ -3,7 +3,7 @@ from dataclasses import asdict, replace
 
 import pytest
 
-from openloupe.actions import NoAction, ProgramAction, ScriptAction, action_data
+from openloupe.actions import NoAction, OutputAction, ProgramAction, ScriptAction, action_data
 from openloupe.config import (
     DEFAULT_ACTIONS,
     DEFAULT_BUTTONS,
@@ -201,7 +201,9 @@ def test_v3_round_trip_preserves_every_action_type_and_vibration(tmp_path):
         ProgramAction(app="org.example.App"),
         ScriptAction("/home/ich/backup.sh", "--quick"),
         ScriptAction(),
-    ) * 3
+        OutputAction("/home/ich/cpu.py", "--kurz", 60),
+        *DEFAULT_ACTIONS[6:],
+    )
     configuration = Configuration(DEFAULT_BUTTONS, actions, vibration=False)
     save_config(path, configuration)
     assert load_config(path) == configuration

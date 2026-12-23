@@ -27,13 +27,17 @@ class ButtonTextEditor(QWidget):
         self.dialog = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        self.text_fields = QWidget()
+        layout.addWidget(self.text_fields)
+        text_layout = QVBoxLayout(self.text_fields)
+        text_layout.setContentsMargins(0, 0, 0, 0)
         label = QLabel("Text:")
         self.text = QPlainTextEdit()
         self.text.setAccessibleName("Beschriftung der Touchfläche")
         self.text.setMaximumHeight(100)
         label.setBuddy(self.text)
-        layout.addWidget(label)
-        layout.addWidget(self.text)
+        text_layout.addWidget(label)
+        text_layout.addWidget(self.text)
         self.text.textChanged.connect(
             lambda: self.text_edited.emit(self.index, self.text.toPlainText())
         )
@@ -42,7 +46,7 @@ class ButtonTextEditor(QWidget):
         )
         self.overflow.setTextFormat(Qt.TextFormat.PlainText)
         self.overflow.setWordWrap(True)
-        layout.addWidget(self.overflow)
+        text_layout.addWidget(self.overflow)
         layout.addWidget(QLabel("Vordergrundfarbe:"))
         self.automatic = QCheckBox("Automatisch Schwarz/Weiß")
         self.automatic.toggled.connect(self.automatic_changed)
@@ -75,6 +79,10 @@ class ButtonTextEditor(QWidget):
         self.hex.setEnabled(appearance.foreground is not None)
         self.picker.setEnabled(appearance.foreground is not None)
         self.overflow.setVisible(overflow)
+
+    def set_text_visible(self, visible: bool):
+        """Offer or hide the fixed text; the foreground color always stays editable."""
+        self.text_fields.setVisible(visible)
 
     def automatic_changed(self, automatic: bool):
         self.reject_picker()

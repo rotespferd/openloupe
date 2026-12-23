@@ -1,13 +1,20 @@
-"""Connect touches, action execution, and the temporary feedback shown on buttons."""
+"""Connect touches, action execution, and what running actions show on buttons."""
+
+from dataclasses import replace
+from datetime import datetime
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from .actions import Action, is_complete
-from .config import KEY_COUNT
+from .actions import Action, OutputAction, is_complete
+from .config import KEY_COUNT, ButtonAppearance
 from .runner import ActionResult, ActionRunner
+from .script_output import ScriptOutput, parse_output
 
 HIGHLIGHT_MS = 200
 ERROR_MS = 3000
+ERROR_TEXT = "Fehler"
+# Without colors of its own, a failed run appears in the configured ones.
+FAILED_OUTPUT = ScriptOutput(ERROR_TEXT)
 
 
 class _TemporaryState(QObject):
@@ -58,6 +65,8 @@ class ActionController(QObject):
         self.actions = actions
         self.vibration = vibration
         self._status: dict[int, str] = {}
+        # What output buttons currently show; missing until their first result.
+        self._outputs: dict[int, ScriptOutput] = {}
         self._stopped = False
         self._highlights = _TemporaryState(HIGHLIGHT_MS, self)
         self._highlights.changed.connect(self.display_changed)
@@ -65,6 +74,12 @@ class ActionController(QObject):
         self._errors.changed.connect(self.display_changed)
         self._runner = ActionRunner(self)
         self._runner.finished.connect(self._action_finished)
+        self._refresh_timers = [self._create_refresh_timer(index) for index in range(KEY_COUNT)]
+
+    def start(self) -> None:
+        """Run all output scripts now and from then on in their intervals."""
+        for index in range(KEY_COUNT):
+            self._start_refreshing(index)
 
     def touch(self, index: int) -> None:
         """React to a touch on the device; without a startable action nothing happens."""
@@ -78,15 +93,44 @@ class ActionController(QObject):
 
     def execute(self, index: int) -> None:
         """Run the action unless its script is still running."""
-        if self._runner.run(index, self.actions[index]):
+        action = self.actions[index]
+        if self._runner.run(index, action):
             self._set_status(index, "Läuft …")
+            if isinstance(action, OutputAction):
+                self._refresh_timers[index].start(action.interval * 1000)
 
     def set_action(self, index: int, action: Action) -> None:
-        """Assign an action and drop the state of the previous one; its process continues."""
+        """Assign an action and drop the state of the previous one.
+
+        Its process continues unless it is an output script. A new output script starts at once.
+        """
+        output_involved = isinstance(action, OutputAction) or isinstance(
+            self.actions[index], OutputAction
+        )
         self._runner.forget(index)
+        self._refresh_timers[index].stop()
+        self._outputs.pop(index, None)
         self.actions = self.actions[:index] + (action,) + self.actions[index + 1 :]
         self._set_status(index, "")
         self._errors.end(index)
+        if output_involved:
+            self.display_changed.emit(index)
+        self._start_refreshing(index)
+
+    def displayed_appearance(self, index: int, appearance: ButtonAppearance) -> ButtonAppearance:
+        """Return what the button shows instead of its configured appearance, if anything."""
+        if self.display_error(index):
+            return replace(appearance, text=ERROR_TEXT, icon=None)
+        if not isinstance(self.actions[index], OutputAction):
+            return appearance
+        output = self._outputs.get(index, ScriptOutput())
+        return replace(
+            appearance,
+            text=output.text,
+            icon=None,
+            background=output.background or appearance.background,
+            foreground=output.foreground or appearance.foreground,
+        )
 
     def status(self, index: int) -> str:
         """Return the latest result or error cause, or an empty string."""
@@ -99,8 +143,10 @@ class ActionController(QObject):
         return self._errors.is_active(index)
 
     def shutdown(self) -> None:
-        """Ignore further touches and results without ending started processes."""
+        """Ignore further touches and results; only output scripts are ended."""
         self._stopped = True
+        for timer in self._refresh_timers:
+            timer.stop()
         self._runner.shutdown()
         self._highlights.stop_all()
         self._errors.stop_all()
@@ -108,12 +154,38 @@ class ActionController(QObject):
     def _action_finished(self, index: int, action: Action, result: ActionResult) -> None:
         if action != self.actions[index]:
             return
-        if result.ok:
+        if isinstance(action, OutputAction):
+            self._output_finished(index, result)
+        elif result.ok:
             self._set_status(index, result.message)
             self._errors.end(index)
         else:
             self._set_status(index, f"Fehler: {result.message}")
             self._errors.begin(index)
+
+    def _create_refresh_timer(self, index: int) -> QTimer:
+        timer = QTimer(self)
+        # A run that is still in progress makes the runner skip this one.
+        timer.timeout.connect(lambda: self._runner.run(index, self.actions[index]))
+        return timer
+
+    def _start_refreshing(self, index: int) -> None:
+        if isinstance(self.actions[index], OutputAction):
+            self.execute(index)
+
+    def _output_finished(self, index: int, result: ActionResult) -> None:
+        if result.ok:
+            output = parse_output(result.output)
+            finished_at = datetime.now().strftime("%H:%M:%S")
+            status = "\n".join((f"Aktualisiert um {finished_at}", *output.warnings))
+        else:
+            output = FAILED_OUTPUT
+            status = f"Fehler: {result.message}"
+        # Rendering is the expensive part of a run, and most runs change nothing.
+        if output != self._outputs.get(index):
+            self._outputs[index] = output
+            self.display_changed.emit(index)
+        self._set_status(index, status)
 
     def _set_status(self, index: int, status: str) -> None:
         if status != self.status(index):

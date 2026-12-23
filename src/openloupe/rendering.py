@@ -1,5 +1,7 @@
 """Rasterize device-sized button content once for preview and USB output."""
 
+import sys
+from array import array
 from dataclasses import dataclass
 
 from PySide6.QtCore import QPointF, QRectF
@@ -106,15 +108,16 @@ def _splits_short_word(text: str, boundary: int) -> bool:
 
 
 def _rgb565(image: QImage) -> bytes:
-    # Read channels explicitly: QImage storage can have platform-specific byte order/padding.
-    pixels = bytearray()
-    for y in range(SIDE):
-        for x in range(SIDE):
-            pixel = image.pixel(x, y)
-            red, green, blue = (pixel >> 16) & 255, (pixel >> 8) & 255, pixel & 255
-            value = ((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)
-            pixels.extend((value & 255, value >> 8))
-    return bytes(pixels)
+    """Return little-endian RGB565 pixels, as the device expects them."""
+    converted = image.convertToFormat(QImage.Format.Format_RGB16)
+    row_length = 2 * image.width()
+    data, stride = converted.constBits(), converted.bytesPerLine()  # Rows may be padded.
+    pixels = array("H")  # Qt stores each pixel in the byte order of the machine.
+    for y in range(image.height()):
+        pixels.frombytes(data[y * stride : y * stride + row_length])
+    if sys.byteorder == "big":
+        pixels.byteswap()
+    return pixels.tobytes()
 
 
 def render_button(

@@ -59,17 +59,18 @@ prüfbar bleibt und neue Typen die Bedeutung vorhandener Daten nicht verändern.
 
 ### Confirmation
 
-`actions.py` definiert die Typen `none`, `program` und `script` samt strikter
+`actions.py` definiert die Typen `none`, `program`, `script` und `output` samt strikter
 Feldprüfung, `config.py` Schema-Version 3 und den Import der Versionen 1 und 2.
 `test_actions.py` und `test_config.py` prüfen den Roundtrip dieser Typen, die Ablehnung
 unbekannter Typen und Felder ohne Änderung der Datei sowie den Import. `test_gui.py` und
 `test_action_gui.py` prüfen, dass unverändertes Öffnen und Schließen Dateien der
 Versionen 1 und 2 bytegleich lässt und erst eine Änderung Version 3 schreibt.
 
-Noch nicht implementiert sind der Typ `output`
-([002-03](../plans/002-button-aktionen/03-skriptausgabe-anzeigen.md)) sowie Auflösung und
-Start von Anwendungen über ihre Kennung
-([002-04](../plans/002-button-aktionen/04-installierte-programme.md)). Letztere sind
+`output` kam mit [002-03](../plans/002-button-aktionen/03-skriptausgabe-anzeigen.md) wie
+vorgesehen ohne neue Schema-Version hinzu.
+
+Noch nicht implementiert sind Auflösung und Start von Anwendungen über ihre Kennung
+([002-04](../plans/002-button-aktionen/04-installierte-programme.md)). Sie sind
 zusätzlich unter macOS und NixOS/Sway manuell zu prüfen.
 
 ## Pros and Cons of the Options

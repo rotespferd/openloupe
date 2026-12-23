@@ -1,6 +1,7 @@
 import os
 import sys
 import time
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -71,3 +72,41 @@ def connect_to(monkeypatch):
         monkeypatch.setattr(protocol, "LiveS", device_type)
 
     return connect
+
+
+@pytest.fixture
+def process_family(make_script, tmp_path):
+    """A script that hangs together with a child process, and a check whether both are gone.
+
+    Both keep a named pipe open, which reports its end only after its last writer has died.
+    """
+    pipe = tmp_path / "alive"
+    os.mkfifo(pipe)
+    reader = os.open(pipe, os.O_RDONLY | os.O_NONBLOCK)
+    script = make_script(
+        f"""
+import os, time
+alive = os.open({str(pipe)!r}, os.O_WRONLY)
+os.fork()
+os.write(alive, b"x")
+time.sleep(30)
+""",
+        "family.py",
+    )
+    started = bytearray()
+
+    def is_running():
+        try:
+            started.extend(os.read(reader, 10))
+        except BlockingIOError:
+            return len(started) == 2
+        return False
+
+    def has_ended():
+        try:
+            return os.read(reader, 10) == b""
+        except BlockingIOError:
+            return False
+
+    yield SimpleNamespace(path=str(script), is_running=is_running, has_ended=has_ended)
+    os.close(reader)

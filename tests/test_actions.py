@@ -2,6 +2,7 @@ import pytest
 
 from openloupe.actions import (
     NoAction,
+    OutputAction,
     ProgramAction,
     ScriptAction,
     action_data,
@@ -28,6 +29,11 @@ from openloupe.errors import ConfigError
             {"type": "script", "path": "/opt/mein skript.py", "arguments": " --quick "},
         ),
         (ScriptAction(), {"type": "script", "path": "", "arguments": ""}),
+        (
+            OutputAction("/opt/cpu.py", "--kurz", 86400),
+            {"type": "output", "path": "/opt/cpu.py", "arguments": "--kurz", "interval": 86400},
+        ),
+        (OutputAction(), {"type": "output", "path": "", "arguments": "", "interval": 5}),
     ],
 )
 def test_every_type_round_trips_with_explicit_type(action, data):
@@ -56,6 +62,14 @@ def test_every_type_round_trips_with_explicit_type(action, data):
         {"type": "script", "path": "~/home.sh", "arguments": ""},
         {"type": "script", "path": None, "arguments": ""},
         {"type": "script", "path": "/x", "arguments": ["a"]},
+        {"type": "script", "path": "/x", "arguments": "", "interval": 5},
+        {"type": "output", "path": "/x", "arguments": ""},
+        {"type": "output", "path": "relative.sh", "arguments": "", "interval": 5},
+        {"type": "output", "path": "/x", "arguments": "", "interval": 0},
+        {"type": "output", "path": "/x", "arguments": "", "interval": 86401},
+        {"type": "output", "path": "/x", "arguments": "", "interval": 5.0},
+        {"type": "output", "path": "/x", "arguments": "", "interval": True},
+        {"type": "output", "path": "/x", "arguments": "", "interval": "5"},
     ],
 )
 def test_invalid_actions_are_rejected(data):
@@ -73,6 +87,8 @@ def test_invalid_actions_are_rejected(data):
         (ProgramAction(app="org.example.App"), True),
         (ScriptAction(arguments="--quick"), False),
         (ScriptAction("/missing.sh"), True),
+        (OutputAction(arguments="--quick", interval=1), False),
+        (OutputAction("/missing.sh"), True),
     ],
 )
 def test_only_actions_with_a_target_are_complete(action, complete):

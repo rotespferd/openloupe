@@ -6,6 +6,9 @@ from typing import ClassVar
 
 from .errors import ConfigError
 
+MIN_INTERVAL_S = 1
+MAX_INTERVAL_S = 24 * 60 * 60
+
 
 @dataclass(frozen=True)
 class NoAction:
@@ -35,17 +38,36 @@ class ScriptAction:
     arguments: str = ""
 
     def __post_init__(self):
-        _require_text(self.path, "Der Skriptpfad")
-        _require_text(self.arguments, "Die Skriptargumente")
-        if self.path and not os.path.isabs(self.path):
-            raise ConfigError("Der Skriptpfad muss absolut sein.")
+        _require_script(self.path, self.arguments)
 
 
-Action = NoAction | ProgramAction | ScriptAction
+@dataclass(frozen=True)
+class OutputAction:
+    """Run a script every interval seconds and show what it prints."""
+
+    type: ClassVar[str] = "output"
+    path: str = ""
+    arguments: str = ""
+    interval: int = 5
+
+    def __post_init__(self):
+        _require_script(self.path, self.arguments)
+        # bool is a subclass of int, but true is not a duration.
+        if type(self.interval) is not int or not (
+            MIN_INTERVAL_S <= self.interval <= MAX_INTERVAL_S
+        ):
+            raise ConfigError(
+                f"Das Intervall muss eine ganze Zahl von {MIN_INTERVAL_S} "
+                f"bis {MAX_INTERVAL_S} Sekunden sein."
+            )
+
+
+Action = NoAction | ProgramAction | ScriptAction | OutputAction
 
 # The only place where loading and saving learn about a new action type.
 ACTION_TYPES: dict[str, type[Action]] = {
-    action_type.type: action_type for action_type in (NoAction, ProgramAction, ScriptAction)
+    action_type.type: action_type
+    for action_type in (NoAction, ProgramAction, ScriptAction, OutputAction)
 }
 
 
@@ -71,10 +93,17 @@ def is_complete(action: Action) -> bool:
     match action:
         case ProgramAction():
             return action.app is not None or bool(action.command.strip())
-        case ScriptAction():
+        case ScriptAction() | OutputAction():
             return bool(action.path)
         case _:
             return False
+
+
+def _require_script(path: object, arguments: object) -> None:
+    _require_text(path, "Der Skriptpfad")
+    _require_text(arguments, "Die Skriptargumente")
+    if path and not os.path.isabs(path):
+        raise ConfigError("Der Skriptpfad muss absolut sein.")
 
 
 def _require_text(value: object, label: str) -> None:

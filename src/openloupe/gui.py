@@ -22,8 +22,9 @@ from PySide6.QtWidgets import (
 
 from .action_controller import ActionController
 from .action_editor import ButtonActionEditor
-from .actions import Action
+from .actions import Action, OutputAction
 from .config import (
+    KEY_COUNT,
     ButtonAppearance,
     ConfigError,
     Configuration,
@@ -49,10 +50,11 @@ class MainWindow(QMainWindow):
             render_button(button, self.icon_catalog.svg(button.icon))
             for button in self.buttons_config
         )
-        self.tiles = tuple(button.rgb565 for button in self.rendered)
         self.action_controller = ActionController(
             configuration.actions, configuration.vibration, self
         )
+        displayed = tuple(self._displayed_button(index) for index in range(KEY_COUNT))
+        self.tiles = tuple(button.rgb565 for button in displayed)
         self.action_controller.display_changed.connect(self.refresh_display)
         self.action_controller.status_changed.connect(self.show_action_status)
         self.selected = 0
@@ -91,7 +93,7 @@ class MainWindow(QMainWindow):
         grid.addWidget(ControlPlaceholder(True, "Drehregler Mitte links"), 1, 0)
         grid.addWidget(ControlPlaceholder(False, "Taste links"), 2, 0)
         self.buttons = []
-        for index, rendered in enumerate(self.rendered):
+        for index, rendered in enumerate(displayed):
             button = TouchButton(index)
             button.set_content(rendered)
             button.clicked.connect(lambda checked=False, i=index: self.select_key(i))
@@ -105,7 +107,8 @@ class MainWindow(QMainWindow):
         content.addWidget(deck, 1)
 
         self.sidebar = QGroupBox("Aktion und Gestaltung")
-        self.sidebar.setMaximumWidth(250)
+        # The width must not depend on which settings the selected action hides.
+        self.sidebar.setFixedWidth(250)
         content.addWidget(self.sidebar)
         sidebar_layout = QVBoxLayout(self.sidebar)
         scroll = QScrollArea()
@@ -159,6 +162,7 @@ class MainWindow(QMainWindow):
         )
         editor.addWidget(self.icon_editor)
         self.icon_editor.show_button(0, self.buttons_config[0], self.rendered[0])
+        self._show_applicable_design(0)
         editor.addStretch()
         self.buttons[0].setChecked(True)
 
@@ -191,6 +195,7 @@ class MainWindow(QMainWindow):
         self.worker.touched.connect(self.action_controller.touch)
         self.action_controller.vibration_requested.connect(self.worker.request_vibration)
         self.worker.start()
+        self.action_controller.start()
         self.persist()
 
     def select_key(self, index: int):
@@ -207,9 +212,16 @@ class MainWindow(QMainWindow):
             index, self.buttons_config[index], self.rendered[index].text_overflow
         )
         self.icon_editor.show_button(index, self.buttons_config[index], self.rendered[index])
-        self.action_editor.show_button(
-            index, self.actions[index], self.action_controller.status(index)
-        )
+        self.action_editor.show_button(index, self.actions[index], self._action_status(index))
+        self._show_applicable_design(index)
+
+    def _show_applicable_design(self, index: int):
+        """Hide fixed text and icon while a script provides the content; both stay saved."""
+        fixed_content = not isinstance(self.actions[index], OutputAction)
+        if not fixed_content:
+            self.icon_editor.reject_picker()
+        self.icon_editor.setVisible(fixed_content)
+        self.text_editor.set_text_visible(fixed_content)
 
     def open_picker(self, index: int):
         self.select_key(index)
@@ -281,21 +293,20 @@ class MainWindow(QMainWindow):
         self.schedule_save()
 
     def refresh_display(self, index: int):
-        """Show the saved appearance with its current feedback, without saving anything."""
+        """Show the saved appearance or what its action displays, without saving anything."""
         displayed = self._displayed_button(index)
         self.buttons[index].set_content(displayed)
         self.tiles = self.tiles[:index] + (displayed.rgb565,) + self.tiles[index + 1 :]
         self.revision += 1
         self.worker.set_tiles(self.tiles, self.revision)
+        self.show_action_status(index)  # Depends on whether the displayed output fits.
 
     def _displayed_button(self, index: int) -> RenderedButton:
-        error = self.action_controller.display_error(index)
+        configured = self.buttons_config[index]
+        appearance = self.action_controller.displayed_appearance(index, configured)
         highlighted = self.action_controller.highlighted(index)
-        if not error and not highlighted:
+        if appearance == configured and not highlighted:
             return self.rendered[index]
-        appearance = self.buttons_config[index]
-        if error:
-            appearance = replace(appearance, text="Fehler", icon=None)
         return render_button(
             appearance, self.icon_catalog.svg(appearance.icon), highlighted=highlighted
         )
@@ -305,12 +316,23 @@ class MainWindow(QMainWindow):
             return
         self.action_controller.set_action(index, action)
         if index == self.selected:
-            self.action_editor.show_button(index, action, "")
+            self.action_editor.show_button(index, action, self._action_status(index))
+            self._show_applicable_design(index)
         self.schedule_save()
 
     def show_action_status(self, index: int):
         if index == self.selected:
-            self.action_editor.show_status(self.action_controller.status(index))
+            self.action_editor.show_status(self._action_status(index))
+
+    def _action_status(self, index: int) -> str:
+        status = self.action_controller.status(index)
+        if isinstance(self.actions[index], OutputAction) and (
+            self.buttons[index].rendered.text_overflow
+        ):
+            status += (
+                "\nAusgabe wird unvollständig angezeigt: Auch die kleinste Schrift passt nicht."
+            )
+        return status
 
     def set_vibration(self, enabled: bool):
         self.action_controller.vibration = enabled
