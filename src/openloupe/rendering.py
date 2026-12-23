@@ -23,6 +23,7 @@ TEXT_SIDE = SIDE - 2 * PADDING
 MIN_FONT_SIZE = 10
 MAX_FONT_SIZE = 26
 MAX_UNBROKEN_WORD_LENGTH = 8
+HIGHLIGHT_OPACITY = 0.35
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,7 @@ class RenderedButton:
     _height: float
     icon_missing: bool = False
     _icon_svg: bytes | None = None
+    _highlighted: bool = False
 
     def paint_preview(self, painter: QPainter) -> None:
         """Draw the measured device layout at the painter's current resolution."""
@@ -45,6 +47,7 @@ class RenderedButton:
             self._height,
             self.text_overflow,
             self._icon_svg,
+            self._highlighted,
         )
 
 
@@ -114,7 +117,9 @@ def _rgb565(image: QImage) -> bytes:
     return bytes(pixels)
 
 
-def render_button(appearance: ButtonAppearance, icon_svg: bytes | None = None) -> RenderedButton:
+def render_button(
+    appearance: ButtonAppearance, icon_svg: bytes | None = None, highlighted: bool = False
+) -> RenderedButton:
     has_icon = appearance.icon is not None and svg_renderer(icon_svg) is not None
     icon_svg = icon_svg if has_icon else None
     image = QImage(SIDE, SIDE, QImage.Format.Format_RGB32)
@@ -134,7 +139,7 @@ def render_button(appearance: ButtonAppearance, icon_svg: bytes | None = None) -
             if not overflow:
                 break
     painter = QPainter(image)
-    _paint_content(painter, appearance, tuple(layouts), height, overflow, icon_svg)
+    _paint_content(painter, appearance, tuple(layouts), height, overflow, icon_svg, highlighted)
     painter.end()
     return RenderedButton(
         image,
@@ -145,6 +150,7 @@ def render_button(appearance: ButtonAppearance, icon_svg: bytes | None = None) -
         height,
         appearance.icon is not None and not has_icon,
         icon_svg,
+        highlighted,
     )
 
 
@@ -154,7 +160,8 @@ def _paint_content(
     layouts: tuple[QTextLayout, ...],
     height: float,
     overflow: bool,
-    icon_svg: bytes | None = None,
+    icon_svg: bytes | None,
+    highlighted: bool,
 ) -> None:
     painter.save()
     painter.fillRect(QRectF(0, 0, SIDE, SIDE), QColor(appearance.background))
@@ -184,3 +191,8 @@ def _paint_content(
     for layout in layouts:
         layout.draw(painter, origin)
     painter.restore()
+    if highlighted:
+        # The foreground color contrasts with the background on light and dark buttons.
+        color = foreground_color(appearance)
+        color.setAlphaF(HIGHLIGHT_OPACITY)
+        painter.fillRect(QRectF(0, 0, SIDE, SIDE), color)

@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-16
+date: 2026-12-23
 ---
 
 # ADR-0004: Ein Geräte-Thread mit Bestätigungen und aktuellen Farbständen
@@ -26,7 +26,7 @@ because damit blockierende serielle Zugriffe von der GUI getrennt bleiben und
 veraltete Zwischenstände keinen wachsenden Übertragungsrückstand erzeugen.
 
 `DeviceWorker` läuft als `QThread` und verwaltet die Verbindung zu `LiveS`.
-Die GUI übergibt unter einer `Condition` ein unveränderliches Farbtupel und eine
+Die GUI übergibt unter einem Lock ein unveränderliches Tupel der Darstellungen und eine
 Revisionsnummer. Der Worker beendet die aktuelle Übertragung und verarbeitet
 danach den zuletzt übergebenen Stand. Status und bestätigte Revisionen gelangen
 über Qt-Signale zur GUI; der Worker verändert keine Widgets direkt.
@@ -38,6 +38,14 @@ wird der komplette Sollzustand gesendet. Die GUI meldet den aktuellen Stand erst
 als übertragen, wenn dessen Revision bestätigt wurde. Regelmäßige Firmware-Abfragen
 dienen auch der Erkennung einer unterbrochenen Verbindung.
 
+Berührungen nehmen seit [Spec 002](../specs/002-button-aktionen.md) einen getrennten Weg
+in Gegenrichtung: Im Leerlauf liest der Worker fortlaufend vom Gerät, und auch während
+laufender Befehle eingehende Berührungen bleiben erhalten. Jede wird als eigenes,
+eingereihtes Qt-Signal an die GUI gemeldet und **nie zusammengefasst**, damit jede
+Berührung ihre Aktion genau einmal auslöst. Nach einem Verbindungsverlust werden
+Berührungen nicht nachgeholt. Vibrationswünsche dürfen dagegen zusammenfallen, da sie
+nur eine Rückmeldung sind.
+
 ### Consequences
 
 * Good, because Gerätewartezeiten die GUI-Ereignisverarbeitung nicht belegen.
@@ -45,15 +53,18 @@ dienen auch der Erkennung einer unterbrochenen Verbindung.
 * Good, because eine alte Bestätigung keinen neueren Farbstand als übertragen ausweist.
 * Bad, because Thread-Lebenszyklus, Zustandsübergabe und Abbruch koordiniert werden müssen.
 * Bad, because eine bereits begonnene Übertragung einen älteren Zustand noch kurz anzeigen kann.
-* Bad, because dieses Zusammenfassen für zukünftige Aktionen, die genau einmal
-  ausgeführt werden müssen, ungeeignet ist und dafür neu bewertet werden müsste.
+* Bad, because dieses Zusammenfassen für genau einmal auszuführende Aktionen ungeeignet
+  ist und Berührungen deshalb einen eigenen Weg benötigen.
+* Bad, because der Worker im Leerlauf auf Eingaben wartet und neue Darstellungen dadurch
+  bis zu 50 ms später sendet.
 
 ### Confirmation
 
 [device.py](../../src/openloupe/device.py) trennt den Worker von
 [gui.py](../../src/openloupe/gui.py) und [protocol.py](../../src/openloupe/protocol.py).
 [test_device.py](../../tests/test_device.py) prüft Änderungen während einer Übertragung
-und vollständiges Senden nach erneutem Verbindungsaufbau.
+und vollständiges Senden nach erneutem Verbindungsaufbau sowie einzeln gemeldete
+Berührungen im Leerlauf und während einer Übertragung.
 [test_gui.py](../../tests/test_gui.py) prüft das Verwerfen veralteter Revisionsbestätigungen.
 [test_protocol.py](../../tests/test_protocol.py) prüft Antwortzuordnung und Timeouts.
 
@@ -88,4 +99,4 @@ bei laufender Anwendung wurde zusätzlich am realen Gerät bestätigt.
 [ADR-0002](0002-local-json-offline-configuration.md) definiert den Sollzustand,
 [ADR-0003](0003-direct-usb-serial-protocol.md) den Transport und
 [ADR-0005](0005-foreground-process-lifecycle.md) den Verbindungslebenszyklus.
-Die Entscheidung gilt für statische Darstellung, nicht automatisch für eine spätere Aktionsverarbeitung.
+Das Zusammenfassen gilt nur für die Darstellung, nicht für Berührungen und deren Aktionen.

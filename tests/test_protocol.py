@@ -82,6 +82,8 @@ class SerialSimulator:
         self.pending = bytearray()
         self.is_open = True
         self.packets = []
+        self.input_before_reply = b""
+        self.input_after_reply = b""
 
     @property
     def in_waiting(self):
@@ -96,10 +98,12 @@ class SerialSimulator:
             self.packets.append(payload)
             command, transaction = payload[1:3]
             # A user event must never be mistaken for an acknowledgement.
-            self.pending.extend(b"\x82\x05\x05\x00\x00\x01\x00")
+            self.pending.extend(b"\x82\x05\x05\x00\x00\x01\x00" + self.input_before_reply)
+            self.input_before_reply = b""
             response_data = b"\x00\x02\x17" if command == 7 else b""
             reply = bytes((3 + len(response_data), command, transaction)) + response_data
-            self.pending.extend(b"\x82" + bytes((len(reply),)) + reply)
+            self.pending.extend(b"\x82" + bytes((len(reply),)) + reply + self.input_after_reply)
+            self.input_after_reply = b""
         return len(data)
 
     def read(self, size):
@@ -167,3 +171,89 @@ def test_bad_handshake_closes_port(monkeypatch):
     with pytest.raises(protocol.DeviceError, match="Handshake"):
         device.connect()
     assert not port.is_open
+
+
+def touch_frame(command, x, y, touch=0, contact=0x2C):
+    """Shaped like the packets recorded from a Live S with firmware 0.1.4."""
+    return b"\x82\x09" + struct.pack(">BBBBHHB", 9, command, 0, touch, x, y, contact)
+
+
+@pytest.fixture
+def device(monkeypatch):
+    monkeypatch.setattr(protocol.serial, "Serial", SerialSimulator)
+    device = protocol.LiveS("/dev/test")
+    device.connect()
+    return device
+
+
+def poll_all(device):
+    while device.port.pending:
+        device.poll()
+    return device.take_touches()
+
+
+def test_key_at_reverses_key_rectangle_and_ignores_margins():
+    for index in range(15):
+        x, y, width, height = protocol.key_rectangle(index)
+        for corner_x in (x, x + width - 1):
+            for corner_y in (y, y + height - 1):
+                assert protocol.key_at(corner_x, corner_y) == index
+    for position in [(14, 0), (465, 0), (0, 100), (479, 269), (15, 270), (65535, 65535)]:
+        assert protocol.key_at(*position) is None
+
+
+def test_holding_and_moving_is_one_touch_until_release(device):
+    device.port.pending.extend(
+        touch_frame(0x4D, 69, 76, contact=0x0E)
+        + touch_frame(0x4D, 69, 77, contact=0x0F)
+        + touch_frame(0x4D, 150, 100, contact=0x10)
+    )
+    assert poll_all(device) == [0]
+    device.port.pending.extend(touch_frame(0x6D, 150, 100, contact=0x10))
+    assert poll_all(device) == []
+    device.port.pending.extend(touch_frame(0x4D, 150, 100))
+    assert poll_all(device) == [6]
+    assert device.take_touches() == []
+
+
+def test_simultaneous_fingers_are_separate_touches(device):
+    device.port.pending.extend(
+        touch_frame(0x4D, 464, 16, touch=0)
+        + touch_frame(0x4D, 336, 37, touch=1)
+        + touch_frame(0x6D, 336, 37, touch=1)
+        + touch_frame(0x4D, 336, 37, touch=1)
+        + touch_frame(0x4D, 460, 17, touch=0)
+    )
+    assert poll_all(device) == [4, 3, 3]
+
+
+def test_touch_starting_in_the_margin_does_not_trigger_a_key_it_moves_to(device):
+    device.port.pending.extend(touch_frame(0x4D, 5, 40) + touch_frame(0x4D, 40, 40))
+    assert poll_all(device) == []
+
+
+def test_touches_around_an_acknowledgement_are_kept(device):
+    device.port.input_before_reply = touch_frame(0x4D, 20, 10) + touch_frame(0x6D, 20, 10)
+    device.port.input_after_reply = touch_frame(0x4D, 380, 200)
+    assert device.version() == "0.2.23"
+    assert device.take_touches() + poll_all(device) == [0, 14]
+
+
+def test_short_input_packets_are_ignored(device):
+    device.port.pending.extend(
+        b"\x82\x00" + b"\x82\x02\x02\x4d" + b"\x82\x07\x07\x4d\x00\x00\x00\x20\x00"
+    )
+    assert poll_all(device) == []
+    device.port.pending.extend(touch_frame(0x4D, 20, 10))
+    assert poll_all(device) == [0]
+
+
+def test_vibration_sends_the_short_pattern_and_awaits_acknowledgement(device):
+    device.vibrate()
+    packet = device.port.packets[-1]
+    assert (packet[1], packet[3:]) == (0x1B, b"\x01")
+
+
+def test_poll_without_connection_reports_an_error():
+    with pytest.raises(protocol.DeviceError, match="nicht verbunden"):
+        protocol.LiveS("/dev/test").poll()

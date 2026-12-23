@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 import pytest
-from PySide6.QtGui import QFont, QGuiApplication
+from PySide6.QtGui import QFont, QGuiApplication, QImage, QPainter
 
 from openloupe.config import ButtonAppearance
 from openloupe.protocol import rgb565
@@ -199,3 +199,21 @@ def test_words_from_nine_characters_can_still_wrap(app):
     layouts, _, overflow = _layout_text("abcdefghi", font)
     assert not overflow
     assert layouts[0].lineCount() > 1
+
+
+@pytest.mark.parametrize("background", ["#000000", "#FFFFFF", "#C00000"])
+def test_highlight_is_visible_everywhere_and_identical_in_preview(app, background):
+    appearance = ButtonAppearance(background=background, text="Hi")
+    normal, highlighted = render_button(appearance), render_button(appearance, highlighted=True)
+    corner = highlighted.image.pixelColor(0, 0)
+    before = normal.image.pixelColor(0, 0)
+    assert max(abs(corner.red() - before.red()), abs(corner.green() - before.green())) >= 60
+    assert ink_bounds(highlighted.image, corner.name().upper()) == ink_bounds(
+        normal.image, background
+    )
+    preview = QImage(90, 90, QImage.Format.Format_RGB32)
+    painter = QPainter(preview)
+    highlighted.paint_preview(painter)
+    painter.end()
+    assert preview == highlighted.image
+    assert render_button(appearance).rgb565 == normal.rgb565

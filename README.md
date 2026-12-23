@@ -47,16 +47,25 @@ Markenlogos werden einfarbig dargestellt. Die Vorschau und das Gerät verwenden
 denselben Aufbau. Alle Katalogdaten und SVGs gehören zur Installation; Start,
 Bearbeitung und Build benötigen keine Internetverbindung für Icons.
 Nicht im mitgelieferten Stand vorhandene Logos können nicht importiert werden.
-Drehregler, physische Tasten und Touch-Eingaben am Gerät lösen noch
-keine Aktionen aus; ihre RGB-Beleuchtung wird nicht verändert. Es gibt keine
-Animationen, Profile oder Hintergrunddienste.
+Drehregler und physische Tasten lösen keine Aktionen aus; ihre RGB-Beleuchtung wird
+nicht verändert. Es gibt keine Animationen, Profile oder Hintergrunddienste.
 
 ## Aktionen
 
 Jede Touchfläche hat genau eine Aktion: „Keine“, „Programm starten“ oder „Skript
-starten“. **Aktionen starten derzeit nur über „Jetzt ausführen“ in der Seitenleiste**,
-auch ohne Gerät; die Auslösung per Berührung folgt. Darunter erscheint das Ergebnis
-oder die Fehlerursache. Befehl, Pfad und Argumente gelten erst nach abgeschlossener
+starten“. Antippen am Gerät startet sie beim Berühren, nicht erst beim Loslassen. Halten
+und Wischen lösen nicht erneut aus. „Jetzt ausführen“ in der Seitenleiste startet
+dieselbe Aktion auch ohne Gerät; ein Klick auf eine Touchfläche in der Anwendung wählt
+sie nur aus. OpenLoupe muss dafür geöffnet oder minimiert sein.
+
+Beim Antippen leuchtet der Button kurz auf, und das Gerät vibriert. Das gilt auch, wenn
+sein Skript noch läuft und deshalb nicht erneut startet. „Vibration beim Antippen“
+unter den Touchflächen schaltet die Vibration für alle Buttons ab. Touchflächen ohne
+Aktion oder ohne eingetragenen Befehl reagieren nicht. Schlägt eine Aktion fehl, zeigt
+der Button 3 Sekunden lang „Fehler“ und danach wieder seine Gestaltung. Ergebnis oder
+Fehlerursache stehen in der Seitenleiste unter „Jetzt ausführen“.
+
+Befehl, Pfad und Argumente gelten erst nach abgeschlossener
 Eingabe, also mit der Eingabetaste, beim Verlassen des Felds, beim Wechsel der
 Touchfläche, bei „Jetzt ausführen“ oder beim Schließen. Ein Wechsel der Aktion
 verwirft deren bisherige Einstellungen, erhält aber Text, Icon und Farben.
@@ -181,8 +190,9 @@ und Hintergrund bleiben sichtbar. Ein anderes Icon wird nur ausdrücklich gewäh
 | `program` | `app`: Anwendungskennung oder `null`; `command`: Befehl. Höchstens eines davon ist gefüllt. |
 | `script` | `path`: absoluter Pfad oder leer; `arguments`: Argumente als Text |
 
-`app` und `vibration` sind für kommende Funktionen vorgesehen und noch nicht
-einstellbar; eine eingetragene Anwendung wird als nicht verfügbar gemeldet. Weitere
+`vibration` schaltet die Vibration beim Antippen für alle Buttons. `app` ist für eine
+kommende Funktion vorgesehen und noch nicht einstellbar; eine eingetragene Anwendung
+wird als nicht verfügbar gemeldet. Weitere
 Aktionstypen können hinzukommen, ohne vorhandene Belegungen zu ändern. Dateien mit
 unbekanntem Typ werden abgelehnt und nicht überschrieben.
 
@@ -219,9 +229,9 @@ im Farbwähler zu erwarten; zusätzlich unterscheiden sich die Displays physikal
 Die serielle Anbindung basiert auf der MIT-lizenzierten Protokollreferenz
 [foxxyz/loupedeck](https://github.com/foxxyz/loupedeck), siehe
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). OpenLoupe implementiert nur den
-kleinen benötigten Teil mit PySerial: Handshake, Firmware-Abfrage, RGB565-Framebuffer
-und Display-Refresh. Jeder Befehl benötigt eine Gerätebestätigung; Zeitüberschreitungen
-führen zur erneuten Verbindung. Es werden keine Firmware-Updates durchgeführt.
+kleinen benötigten Teil mit PySerial: Handshake, Firmware-Abfrage, RGB565-Framebuffer,
+Display-Refresh, Berührungen und Vibration. Jeder Befehl benötigt eine
+Gerätebestätigung; Zeitüberschreitungen führen zur erneuten Verbindung. Es werden keine Firmware-Updates durchgeführt.
 
 Unterstützt wird der **USB-Seriell-Transport**. Das hier angeschlossene Live S meldet
 Firmware **0.1.4** und bietet diesen Transport an; die Versionsnummer allein ist
@@ -234,7 +244,8 @@ nicht zu diesem Prototyp.
 GUI, JSON, Prozessstart und Gerätekommunikation sind getrennte Module. USB-Kommunikation läuft
 in einem eigenen Thread und blockiert die Oberfläche nicht. Neue Gestaltungsstände
 ersetzen ausstehende Zwischenstände; während einer Übertragung geänderte Inhalte werden danach
-übertragen. Der Prototyp verwendet das erste gefundene Live S.
+übertragen. Berührungen werden dagegen einzeln weitergegeben und nach einer
+unterbrochenen Verbindung nicht nachgeholt. Der Prototyp verwendet das erste gefundene Live S.
 
 ## Entwicklung und Tests
 
@@ -252,7 +263,7 @@ Overflow, Browser, gemeinsame Vorschau-/Gerätebytes und Reconnect verwenden
 simulierte Geräte. Alle 4.990 SVGs werden auf Gültigkeit und Prüfsummen geprüft.
 Die Text-/Icon-Darstellung, Bold-Lesbarkeit und Schriftuntergrenze bei 10 Pixeln
 sind am Live S unter macOS und NixOS/Sway noch manuell zu prüfen; frühere Farbtests
-belegen diese neue Darstellung nicht. Nix-Build und Sway-Bedienung stehen ebenfalls aus.
+belegen diese neue Darstellung nicht. Die Sway-Bedienung steht ebenfalls aus.
 
 Icon-Ressourcen bewusst aktualisieren: Die in
 `src/openloupe/resources/icons/manifest.json` verzeichneten npm-Archive lokal
@@ -267,8 +278,11 @@ bleiben im Katalog erhalten; siehe [Fremdhinweise](THIRD_PARTY_NOTICES.md).
 Am angeschlossenen Live S unter macOS geprüft: Geräteerkennung, Handshake,
 Firmware-Abfrage (0.1.4), bestätigte Übertragung des 15-Farben-Testbilds und
 dauerhafte Anzeige bei geöffneter Anwendung (vom Benutzer bestätigt). Nach Beenden
-wird das Display schwarz, sowohl mit als auch ohne Abschlussnachricht. Die Nix-Flake
-ist auf diesem Mac mangels Nix nicht ausgewertet; der NixOS-/Sway-Hardwaretest steht aus.
+wird das Display schwarz, sowohl mit als auch ohne Abschlussnachricht.
+
+Am Live S (0.1.4) unter NixOS mit KDE/Wayland geprüft: Nix-Build, Verbindung, Auslösen
+beim Berühren und Halten, Aufleuchten, abschaltbare Vibration und Fehleranzeige. Unter
+Sway und für die Touch-Eingabe unter macOS steht der Hardwaretest aus.
 
 PySide6/Qt und die übrigen Abhängigkeiten behalten ihre jeweiligen Lizenzen.
 

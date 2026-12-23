@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-16
+date: 2026-12-23
 ---
 
 # ADR-0003: Direkte Geräteanbindung über USB-Seriell mit PySerial
@@ -30,7 +30,10 @@ Die MIT-lizenzierte Bibliothek `foxxyz/loupedeck` dient als Protokollreferenz;
 die übernommenen Grundlagen sind in den Fremdhinweisen ausgewiesen.
 Die Erkennung beschränkt sich auf USB-Kennung `2ec2:0006`. Der Adapter implementiert
 den WebSocket-artigen Handshake und die Rahmen über den seriellen Port, nicht
-eine Netzwerk-WebSocket-Verbindung. Hardware-Eingabeereignisse werden ignoriert.
+eine Netzwerk-WebSocket-Verbindung. Der erste Umfang ignorierte alle
+Eingabeereignisse. Seit [Spec 002](../specs/002-button-aktionen.md) wertet der Adapter
+Berührungen des Displays aus und sendet eine kurze Vibration; Drehregler und runde
+Tasten bleiben ignoriert.
 
 Das Display wird als RGB565-Framebuffer angesprochen. Die 15 Touchflächen sind
 jeweils 90×90 Pixel groß; der erste sichtbare Bereich beginnt bei x=15 auf einem
@@ -58,8 +61,13 @@ Farbübertragung und Aktualisierung einer einzelnen Fläche bestätigt. Das Ger�
 meldet **0.1.4** und bietet trotzdem den seriellen Transport an. Die frühere Annahme,
 USB-Seriell ausschließlich an Firmware 0.2.x zu erkennen, wurde dadurch widerlegt;
 der Code sperrt Geräte nicht anhand dieser Versionsgrenze.
-Diese Beobachtung bestätigt nicht pauschal andere Firmware-Versionen oder Linux;
-der NixOS-Hardwaretest steht aus.
+Diese Beobachtung bestätigt nicht pauschal andere Firmware-Versionen.
+
+Am 2026-12-23 wurden am Live S mit Firmware 0.1.4 unter NixOS Verbindung, Bildausgabe
+und rohe Touch-Pakete geprüft. `0x4D` meldet Beginn und jede Bewegung, `0x6D` das
+Loslassen. Die Touch-ID steht abweichend von der Protokollreferenz in Datenbyte 0; der
+dort als ID gelesene Wert in Byte 5 ändert sich während einer Berührung. Der
+Vibrationsbefehl `0x1B` wird bestätigt und nutzt deshalb denselben Weg wie alle Befehle.
 
 ## Pros and Cons of the Options
 

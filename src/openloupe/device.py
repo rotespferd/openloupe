@@ -1,4 +1,7 @@
-"""One background owner for the serial connection, with coalesced pixel updates."""
+"""One background owner for the serial connection.
+
+Pixel updates are coalesced to the latest state; touches are reported one by one.
+"""
 
 import threading
 import time
@@ -11,24 +14,38 @@ from . import protocol
 class DeviceWorker(QThread):
     status_changed = Signal(str)
     synchronized = Signal(int)
+    # Queued to the GUI thread once per touch; Qt never merges queued signals.
+    touched = Signal(int)
 
     def __init__(self, tiles: tuple[bytes, ...], parent=None):
         super().__init__(parent)
         self._stop = threading.Event()
-        self._condition = threading.Condition()
+        self._lock = threading.Lock()
         self._tiles = protocol.validate_tiles(tiles)
         self._revision = 0
+        self._vibration_requested = False
 
     def set_tiles(self, tiles: tuple[bytes, ...], revision: int) -> None:
-        with self._condition:
+        with self._lock:
             self._tiles = protocol.validate_tiles(tiles)
             self._revision = revision
-            self._condition.notify_all()
+
+    def request_vibration(self) -> None:
+        """Vibrate once soon; requests that are still pending are not added up."""
+        with self._lock:
+            self._vibration_requested = True
+
+    def _take_vibration_request(self) -> bool:
+        with self._lock:
+            requested, self._vibration_requested = self._vibration_requested, False
+        return requested
 
     def stop(self) -> None:
         self._stop.set()
-        with self._condition:
-            self._condition.notify_all()
+
+    def _report_touches(self, device: protocol.LiveS) -> None:
+        for index in device.take_touches():
+            self.touched.emit(index)
 
     def _pause(self, seconds: float) -> None:
         # Offline edits need not trigger another immediate discovery attempt.
@@ -46,22 +63,30 @@ class DeviceWorker(QThread):
                 device = protocol.LiveS(ports[0], self._stop)
                 self.status_changed.emit("Verbinde mit Loupedeck Live S …")
                 device.connect()
+                self._take_vibration_request()  # Belongs to a touch before the connection.
                 version = device.version()
+                self._report_touches(device)
                 previous = None
                 sent_revision = -1
                 last_ping = time.monotonic()
                 while not self._stop.is_set():
-                    with self._condition:
-                        if sent_revision == self._revision:
-                            self._condition.wait(timeout=0.25)
+                    if self._take_vibration_request():
+                        device.vibrate()
+                        self._report_touches(device)
+                    with self._lock:
                         tiles, revision = self._tiles, self._revision
                     if revision != sent_revision:
                         device.draw(tiles, previous)
+                        self._report_touches(device)
                         previous, sent_revision = tiles, revision
                         self.status_changed.emit(f"Verbunden · Live S · Firmware {version}")
                         self.synchronized.emit(revision)
+                    else:
+                        device.poll()
+                        self._report_touches(device)
                     if time.monotonic() - last_ping >= 3:
                         device.version()  # Read replies and detect silent disconnects.
+                        self._report_touches(device)
                         last_ping = time.monotonic()
             except (OSError, ValueError) as error:
                 if not self._stop.is_set():

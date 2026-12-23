@@ -45,7 +45,7 @@ Die Abwägung und Erstellung unterstützt der lokale Skill
 
 ## Bewusst noch ohne eigene ADRs
 
-- Aktionen, Plugins, Animationen und mehrere Konfigurationsprofile: außerhalb des
+- Plugins, Animationen und mehrere Konfigurationsprofile: außerhalb des
   vereinbarten ersten Prototyps; ihre Architektur wurde noch nicht entschieden.
 - Mehrgeräteverwaltung und zusätzliche Loupedeck-Modelle: aktuell wird das erste
   gefundene Live S verwendet. Daraus wird keine dauerhafte Erweiterungsarchitektur abgeleitet.
@@ -54,6 +54,6 @@ Die Abwägung und Erstellung unterstützt der lokale Skill
 - MIT-Lizenz: in [LICENSE](../../LICENSE) festgelegt; für diese erste Sammlung genügt
   die bestehende Lizenzdokumentation einschließlich der [Fremdhinweise](../../THIRD_PARTY_NOTICES.md).
 
-Der derzeitige Umfang — 15 statische Farbflächen ohne ausgelöste Geräteaktionen —
-ist eine Produktvorgabe und bildet den Kontext der ADRs. Er ist kein dauerhaftes
-Architekturverbot für spätere Funktionen.
+Der ursprüngliche Umfang — 15 statische Farbflächen ohne ausgelöste Geräteaktionen —
+war eine Produktvorgabe und bildet den Kontext der ersten ADRs. Er ist kein
+dauerhaftes Architekturverbot für spätere Funktionen.

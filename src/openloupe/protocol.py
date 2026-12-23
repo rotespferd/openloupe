@@ -1,7 +1,7 @@
 """Live S serial transport, based on the MIT foxxyz/loupedeck protocol reference.
 
-Only USB serial transport is supported. Input events are deliberately ignored.
-No reset, actions, haptics, LED changes or firmware writes are sent.
+Only USB serial transport is supported. Touches are the only input that is evaluated;
+dials and round buttons are ignored. No reset, LED changes or firmware writes are sent.
 """
 
 import struct
@@ -16,6 +16,10 @@ from .config import normalize_color
 VENDOR_ID = 0x2EC2
 PRODUCT_ID = 0x0006
 DISPLAY = b"\x00M"
+TOUCH_MOVE = 0x4D
+TOUCH_END = 0x6D
+VIBRATE = 0x1B
+SHORT_VIBRATION = b"\x01"
 HANDSHAKE = (
     b"GET /index.html\nHTTP/1.1\nConnection: Upgrade\n"
     b"Upgrade: websocket\nSec-WebSocket-Key: 123abc\n\n"
@@ -58,6 +62,12 @@ def key_rectangle(index: int) -> tuple[int, int, int, int]:
     return 15 + (index % 5) * 90, (index // 5) * 90, 90, 90
 
 
+def key_at(x: int, y: int) -> int | None:
+    """Return the touch key at a display position, or None in the hidden margins."""
+    column, row = (x - 15) // 90, y // 90
+    return row * 5 + column if 0 <= column < 5 and 0 <= row < 3 else None
+
+
 def validate_tiles(tiles: tuple[bytes, ...]) -> tuple[bytes, ...]:
     if not isinstance(tiles, tuple) or len(tiles) != 15:
         raise ValueError("Genau 15 unveränderliche Pixelkacheln erforderlich.")
@@ -84,11 +94,13 @@ class LiveS:
         self.port = None
         self.transaction = 0
         self.buffer = bytearray()
+        self._active_touches: set[int] = set()
+        self._touched_keys: list[int] = []
 
     def connect(self) -> None:
         try:
             self.port = serial.Serial(
-                self.path, baudrate=256000, timeout=0.1, write_timeout=1, exclusive=True
+                self.path, baudrate=256000, timeout=0.05, write_timeout=1, exclusive=True
             )
             self.port.write(HANDSHAKE)
             response = bytearray()
@@ -135,6 +147,49 @@ class LiveS:
             return payload
         return None
 
+    def _receive(self) -> None:
+        """Wait at most the serial timeout for new data."""
+        self.buffer.extend(self.port.read(self.port.in_waiting or 1))
+
+    def _process_messages(self, awaited: bytes | None = None) -> bytes | None:
+        """Handle all buffered messages; return the data of the awaited reply, if any."""
+        reply = None
+        while (message := self._next_message()) is not None:
+            if len(message) < 3:
+                continue
+            if message[1:3] == awaited:
+                reply = message[3:]
+            elif message[1] in (TOUCH_MOVE, TOUCH_END):
+                self._track_touch(message[1], message[3:])
+            # Dial and button events, heartbeats and stale replies are irrelevant.
+        return reply
+
+    def _track_touch(self, event: int, data: bytes) -> None:
+        if len(data) < 5:
+            return
+        # The reference reads the ID from byte 5, but on a real Live S that value changes
+        # while a finger rests on the display. Simultaneous fingers differ in byte 0.
+        touch, x, y = struct.unpack(">BHH", data[:5])
+        if event == TOUCH_END:
+            self._active_touches.discard(touch)
+        elif touch not in self._active_touches:
+            # The device repeats this event while the finger moves, also onto other keys.
+            self._active_touches.add(touch)
+            if (key := key_at(x, y)) is not None:
+                self._touched_keys.append(key)
+
+    def poll(self) -> None:
+        """Read input once, waiting at most the serial timeout."""
+        if self.port is None:
+            raise DeviceError("Gerät ist nicht verbunden.")
+        self._receive()
+        self._process_messages()
+
+    def take_touches(self) -> list[int]:
+        """Return each key touched since the last call, once per touch and in order."""
+        touches, self._touched_keys = self._touched_keys, []
+        return touches
+
     def command(self, command: int, data: bytes = b"") -> bytes:
         if self.port is None:
             raise DeviceError("Gerät ist nicht verbunden.")
@@ -145,12 +200,14 @@ class LiveS:
         self.port.write(encode_frame(packet))
         deadline = time.monotonic() + 2
         while time.monotonic() < deadline and not self.stop.is_set():
-            while (reply := self._next_message()) is not None:
-                # Ignore touch/knob events, heartbeat packets and stale replies.
-                if len(reply) >= 3 and reply[1:3] == bytes((command, self.transaction)):
-                    return reply[3:]
-            self.buffer.extend(self.port.read(self.port.in_waiting or 1))
+            reply = self._process_messages(awaited=packet[1:3])
+            if reply is not None:
+                return reply
+            self._receive()
         raise DeviceError(f"Keine Bestätigung vom Gerät (Befehl 0x{command:02X}).")
+
+    def vibrate(self) -> None:
+        self.command(VIBRATE, SHORT_VIBRATION)
 
     def version(self) -> str:
         data = self.command(0x07)

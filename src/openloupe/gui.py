@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
+    QCheckBox,
     QColorDialog,
     QGroupBox,
     QHBoxLayout,
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .action_controller import ActionController
 from .action_editor import ButtonActionEditor
 from .actions import Action
 from .config import (
@@ -33,8 +35,7 @@ from .deck import ControlPlaceholder, DeckGridLayout, TouchButton
 from .device import DeviceWorker
 from .icon_editor import ButtonIconEditor
 from .icons import IconCatalog
-from .rendering import render_button
-from .runner import ActionResult, ActionRunner
+from .rendering import RenderedButton, render_button
 from .text_editor import ButtonTextEditor
 
 
@@ -43,20 +44,21 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.config_path = config_path
         self.buttons_config = configuration.buttons
-        self.actions = configuration.actions
-        self.vibration = configuration.vibration
         self.icon_catalog = IconCatalog()
         self.rendered = tuple(
             render_button(button, self.icon_catalog.svg(button.icon))
             for button in self.buttons_config
         )
         self.tiles = tuple(button.rgb565 for button in self.rendered)
-        # Runtime results only; never written to the configuration.
-        self.action_status: dict[int, str] = {}
-        self.runner = ActionRunner(self)
-        self.runner.finished.connect(self.action_finished)
+        self.action_controller = ActionController(
+            configuration.actions, configuration.vibration, self
+        )
+        self.action_controller.display_changed.connect(self.refresh_display)
+        self.action_controller.status_changed.connect(self.show_action_status)
         self.selected = 0
         self.revision = 0
+        # Feedback also raises the revision, but only edits are reported as transferred.
+        self.edited_revision = 0
         self.dirty = not config_path.exists()
         self.dialog = None
         self.setWindowTitle("OpenLoupe")
@@ -117,7 +119,7 @@ class MainWindow(QMainWindow):
         editor.addWidget(self.selection)
         self.action_editor = ButtonActionEditor()
         self.action_editor.action_edited.connect(self.set_action)
-        self.action_editor.run_requested.connect(self.run_action)
+        self.action_editor.run_requested.connect(self.action_controller.execute)
         self.action_editor.show_button(0, self.actions[0], "")
         editor.addWidget(self.action_editor)
         editor.addWidget(QLabel("Hintergrundfarbe (HEX):"))
@@ -169,6 +171,10 @@ class MainWindow(QMainWindow):
         hint = QLabel("Drehregler und runde Tasten sind in diesem Prototyp ohne Funktion.")
         hint.setWordWrap(True)
         footer.addWidget(hint, 1)
+        self.vibration = QCheckBox("Vibration beim Antippen")
+        self.vibration.setChecked(self.action_controller.vibration)
+        self.vibration.toggled.connect(self.set_vibration)
+        footer.addWidget(self.vibration)
         folder = QPushButton("Config-Ordner öffnen")
         folder.setToolTip(str(config_path))
         folder.clicked.connect(self.open_config_folder)
@@ -182,6 +188,8 @@ class MainWindow(QMainWindow):
         self.worker = DeviceWorker(self.tiles, self)
         self.worker.status_changed.connect(self.device_status)
         self.worker.synchronized.connect(self.synchronized)
+        self.worker.touched.connect(self.action_controller.touch)
+        self.action_controller.vibration_requested.connect(self.worker.request_vibration)
         self.worker.start()
         self.persist()
 
@@ -200,7 +208,7 @@ class MainWindow(QMainWindow):
         )
         self.icon_editor.show_button(index, self.buttons_config[index], self.rendered[index])
         self.action_editor.show_button(
-            index, self.actions[index], self.action_status.get(index, "")
+            index, self.actions[index], self.action_controller.status(index)
         )
 
     def open_picker(self, index: int):
@@ -245,6 +253,10 @@ class MainWindow(QMainWindow):
         )
 
     @property
+    def actions(self) -> tuple[Action, ...]:
+        return self.action_controller.actions
+
+    @property
     def colors(self) -> tuple[str, ...]:
         return tuple(button.background for button in self.buttons_config)
 
@@ -257,43 +269,52 @@ class MainWindow(QMainWindow):
         rendered = render_button(updated[index], self.icon_catalog.svg(updated[index].icon))
         self.buttons_config = updated
         self.rendered = self.rendered[:index] + (rendered,) + self.rendered[index + 1 :]
-        self.tiles = self.tiles[:index] + (rendered.rgb565,) + self.tiles[index + 1 :]
         color = updated[index].background
-        self.buttons[index].set_content(rendered)
         if index == self.selected:
             if update_hex:
                 self.hex.setText(color)
             self.text_editor.show_button(index, updated[index], rendered.text_overflow)
             self.icon_editor.show_button(index, updated[index], rendered)
-        self.revision += 1
         self.transfer.setText("Übertragung ausstehend · erfolgt bei bestehender Verbindung sofort")
-        self.worker.set_tiles(self.tiles, self.revision)
+        self.refresh_display(index)
+        self.edited_revision = self.revision
         self.schedule_save()
+
+    def refresh_display(self, index: int):
+        """Show the saved appearance with its current feedback, without saving anything."""
+        displayed = self._displayed_button(index)
+        self.buttons[index].set_content(displayed)
+        self.tiles = self.tiles[:index] + (displayed.rgb565,) + self.tiles[index + 1 :]
+        self.revision += 1
+        self.worker.set_tiles(self.tiles, self.revision)
+
+    def _displayed_button(self, index: int) -> RenderedButton:
+        error = self.action_controller.display_error(index)
+        highlighted = self.action_controller.highlighted(index)
+        if not error and not highlighted:
+            return self.rendered[index]
+        appearance = self.buttons_config[index]
+        if error:
+            appearance = replace(appearance, text="Fehler", icon=None)
+        return render_button(
+            appearance, self.icon_catalog.svg(appearance.icon), highlighted=highlighted
+        )
 
     def set_action(self, index: int, action: Action):
         if action == self.actions[index]:
             return
-        self.runner.forget(index)
-        self.action_status.pop(index, None)
-        self.actions = self.actions[:index] + (action,) + self.actions[index + 1 :]
+        self.action_controller.set_action(index, action)
         if index == self.selected:
             self.action_editor.show_button(index, action, "")
         self.schedule_save()
 
-    def run_action(self, index: int):
-        if self.runner.run(index, self.actions[index]):
-            self.set_action_status(index, "Läuft …")
-
-    def action_finished(self, index: int, action: Action, result: ActionResult):
-        if action == self.actions[index]:
-            self.set_action_status(
-                index, result.message if result.ok else f"Fehler: {result.message}"
-            )
-
-    def set_action_status(self, index: int, status: str):
-        self.action_status[index] = status
+    def show_action_status(self, index: int):
         if index == self.selected:
-            self.action_editor.show_status(status)
+            self.action_editor.show_status(self.action_controller.status(index))
+
+    def set_vibration(self, enabled: bool):
+        self.action_controller.vibration = enabled
+        self.schedule_save()
 
     def schedule_save(self):
         self.dirty = True
@@ -305,7 +326,9 @@ class MainWindow(QMainWindow):
             if self.dirty:
                 save_config(
                     self.config_path,
-                    Configuration(self.buttons_config, self.actions, self.vibration),
+                    Configuration(
+                        self.buttons_config, self.actions, self.action_controller.vibration
+                    ),
                 )
             self.dirty = False
             self.saved.setText("Konfiguration lokal gespeichert")
@@ -316,7 +339,7 @@ class MainWindow(QMainWindow):
             return False
 
     def synchronized(self, revision: int):
-        if revision == self.revision:
+        if revision >= self.edited_revision:
             self.transfer.setText("Gestaltung aller Touchflächen vom Gerät bestätigt")
 
     def device_status(self, message: str):
@@ -345,7 +368,7 @@ class MainWindow(QMainWindow):
             )
             event.ignore()
             return
-        self.runner.shutdown()
+        self.action_controller.shutdown()
         self.worker.stop()
         # Serial reads are bounded and observe the stop event. Never destroy a running QThread.
         self.worker.wait()
