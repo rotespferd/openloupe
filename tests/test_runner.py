@@ -3,7 +3,8 @@ import shlex
 
 import pytest
 
-from openloupe.actions import NoAction, ProgramAction, ScriptAction
+from openloupe import output_process
+from openloupe.actions import NoAction, OutputAction, ProgramAction, ScriptAction
 from openloupe.runner import ActionResult, ActionRunner
 
 WRITE_ARGUMENTS = """
@@ -115,10 +116,11 @@ def without_interpreter(path):
         (without_interpreter, "Interpreter der Shebang-Zeile nicht gefunden"),
     ],
 )
-def test_script_start_failures_name_cause_and_path(run, tmp_path, prepare, message):
+@pytest.mark.parametrize("action_type", [ScriptAction, OutputAction])
+def test_script_start_failures_name_cause_and_path(run, tmp_path, prepare, message, action_type):
     path = tmp_path / "skript"
     prepare(path)
-    assert run(ScriptAction(str(path))) == ActionResult(False, f"{message}: {path}")
+    assert run(action_type(str(path))) == ActionResult(False, f"{message}: {path}")
 
 
 @pytest.mark.parametrize(
@@ -160,7 +162,7 @@ def test_missing_home_is_not_reported_as_missing_program(run, monkeypatch, tmp_p
 
 
 def test_incomplete_actions_never_start(runner):
-    for action in (NoAction(), ProgramAction(), ScriptAction()):
+    for action in (NoAction(), ProgramAction(), ScriptAction(), OutputAction()):
         assert not runner.run(0, action)
 
 
@@ -215,3 +217,83 @@ def test_script_continues_after_shutdown(runner, results, make_script, tmp_path,
     gate.touch()
     wait_until(target.exists)
     assert results == []
+
+
+def test_output_is_captured_without_error_output(run, make_script):
+    script = make_script(
+        "import sys; print(sys.argv[1]); print('Warnung', file=sys.stderr); print('42 %')"
+    )
+    result = run(OutputAction(str(script), "'CPU 1'"))
+    assert result == ActionResult(True, "Erfolgreich beendet", b"CPU 1\n42 %\n")
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("raise SystemExit(3)", "Exit-Code 3"),
+        ("raise SystemExit('Sensor fehlt')", "Exit-Code 1: Sensor fehlt"),
+        ("raise SystemExit('ä' * 900)", f"Exit-Code 1: {'ä' * 500}"),
+        ("import os; os.kill(os.getpid(), 9)", "Durch Signal 9 beendet"),
+    ],
+)
+def test_failed_output_script_reports_the_start_of_its_error_output(
+    run, make_script, body, message
+):
+    assert run(OutputAction(str(make_script(f"print('x')\n{body}")))) == ActionResult(
+        False, message
+    )
+
+
+def test_output_larger_than_a_pipe_does_not_block_the_script(run, make_script):
+    script = make_script("import sys; sys.stdout.write('x' * 500_000)")
+    assert run(OutputAction(str(script))).output == b"x" * 500_000
+
+
+@pytest.mark.parametrize("stream", ["stdout", "stderr"])
+def test_endless_output_is_aborted(run, runner, make_script, wait_until, stream):
+    script = make_script(f"import sys\nwhile True: sys.{stream}.write('x' * 10_000)")
+    assert run(OutputAction(str(script))) == ActionResult(False, "Ausgabe ist zu groß")
+    wait_until(lambda: not runner.is_running(0))
+
+
+def test_background_process_of_an_output_script_does_not_delay_the_result(run, make_script):
+    script = make_script("import os, time\nif os.fork(): print('fertig')\nelse: time.sleep(3)")
+    assert run(OutputAction(str(script))).output == b"fertig\n"
+
+
+def test_timeout_ends_the_script_with_its_children(
+    monkeypatch, runner, run, process_family, make_script, wait_until
+):
+    monkeypatch.setattr(output_process, "TIMEOUT_S", 1)
+    result = run(OutputAction(process_family.path))
+    assert result == ActionResult(False, "Zeitüberschreitung nach 1 Sekunden")
+    wait_until(process_family.has_ended)
+    wait_until(lambda: not runner.is_running(0))
+    assert run(OutputAction(str(make_script("print('ok')")))).output == b"ok\n"
+
+
+def test_forget_ends_an_output_script_with_its_children(
+    runner, results, process_family, wait_until
+):
+    runner.run(0, OutputAction(process_family.path))
+    wait_until(process_family.is_running)
+    runner.forget(0)
+    assert not runner.is_running(0)
+    wait_until(process_family.has_ended)
+    wait_until(lambda: not runner._timer.isActive())
+    assert results == []
+
+
+def test_shutdown_ends_only_output_scripts(
+    runner, results, process_family, make_script, tmp_path, wait_until
+):
+    script, gate, target = make_script(WAIT_FOR_GATE), tmp_path / "gate", tmp_path / "target"
+    arguments = shlex.join([str(gate), str(target)])
+    runner.run(0, OutputAction(process_family.path))
+    runner.run(1, ScriptAction(str(script), arguments))
+    runner.run(2, ProgramAction(command=f"{shlex.quote(str(script))} {arguments}"))
+    wait_until(process_family.is_running)
+    runner.shutdown()
+    wait_until(process_family.has_ended)
+    gate.touch()
+    wait_until(lambda: target.exists() and target.read_text() == "xx")

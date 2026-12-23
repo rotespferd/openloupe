@@ -1,5 +1,9 @@
-"""Start programs and scripts that outlive OpenLoupe and report their results."""
+"""Start programs and scripts and report their results.
 
+They outlive OpenLoupe, except for scripts whose output is displayed.
+"""
+
+import contextlib
 import errno
 import os
 import shlex
@@ -7,19 +11,24 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from .actions import Action, ProgramAction, ScriptAction, is_complete
+from .actions import Action, OutputAction, ProgramAction, ScriptAction, is_complete
 from .launch_environment import launch_environment
+from .output_process import OutputProcess
 
 POLL_INTERVAL_MS = 50
+MAX_ERROR_TEXT_LENGTH = 500
+SHUTDOWN_WAIT_S = 1
 
 
 @dataclass(frozen=True)
 class ActionResult:
     ok: bool
     message: str
+    output: bytes | None = None  # Only for a successful OutputAction.
 
 
 class LaunchError(Exception):
@@ -35,6 +44,7 @@ class ActionRunner(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._scripts: dict[int, tuple[ScriptAction, subprocess.Popen]] = {}
+        self._outputs: dict[int, tuple[OutputAction, OutputProcess]] = {}
         # Polled only to reap them; nobody waits for their result.
         self._unobserved: list[subprocess.Popen] = []
         self._start_results: list[tuple[int, Action, ActionResult]] = []
@@ -47,7 +57,9 @@ class ActionRunner(QObject):
         if self.is_running(index) or not is_complete(action):
             return False
         try:
-            if isinstance(action, ScriptAction):
+            if isinstance(action, OutputAction):
+                self._outputs[index] = (action, _start_output_script(action))
+            elif isinstance(action, ScriptAction):
                 self._scripts[index] = (action, _start_script(action))
             else:
                 self._unobserved.append(_start_program(action))
@@ -58,18 +70,32 @@ class ActionRunner(QObject):
         return True
 
     def is_running(self, index: int) -> bool:
-        return index in self._scripts
+        return index in self._scripts or index in self._outputs
 
     def forget(self, index: int) -> None:
-        """Drop outstanding results of a button; its process keeps running."""
+        """Drop outstanding results of a button and end its output script, but nothing else."""
         if index in self._scripts:
             _, process = self._scripts.pop(index)
             self._unobserved.append(process)
+        if index in self._outputs:
+            _, script = self._outputs.pop(index)
+            script.abort()
+            script.close()
+            self._unobserved.append(script.process)
         self._start_results = [result for result in self._start_results if result[0] != index]
 
     def shutdown(self) -> None:
-        """Stop observing without ending any process."""
+        """Stop observing and end output scripts; everything else keeps running."""
         self._timer.stop()
+        scripts = [script for _, script in self._outputs.values()]
+        self._outputs.clear()
+        for script in scripts:
+            script.abort()
+        for script in scripts:
+            # A process stuck in the kernel must not keep the application from closing.
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                script.process.wait(SHUTDOWN_WAIT_S)
+            script.close()
 
     def _poll(self) -> None:
         self._unobserved = [process for process in self._unobserved if process.poll() is None]
@@ -78,10 +104,27 @@ class ActionRunner(QObject):
             if process.poll() is not None:
                 del self._scripts[index]
                 results.append((index, action, _exit_result(process.returncode)))
-        if not self._scripts and not self._unobserved:
+        results += self._poll_outputs()
+        if not self._scripts and not self._outputs and not self._unobserved:
             self._timer.stop()
         for result in results:
             self.finished.emit(*result)
+
+    def _poll_outputs(self) -> list[tuple[int, Action, ActionResult]]:
+        results = []
+        for index, (action, script) in list(self._outputs.items()):
+            ended = script.has_ended()
+            if not script.aborted:
+                if (reason := script.exceeded_limit()) is not None:
+                    script.abort()
+                    results.append((index, action, ActionResult(False, reason)))
+                elif ended:
+                    results.append((index, action, _output_result(script)))
+            # An aborted script counts as running until it is really gone.
+            if ended:
+                script.close()
+                del self._outputs[index]
+        return results
 
 
 def _exit_result(code: int) -> ActionResult:
@@ -90,6 +133,16 @@ def _exit_result(code: int) -> ActionResult:
     if code < 0:
         return ActionResult(False, f"Durch Signal {-code} beendet")
     return ActionResult(False, f"Exit-Code {code}")
+
+
+def _output_result(script: OutputProcess) -> ActionResult:
+    result = _exit_result(script.process.returncode)
+    if result.ok:
+        return ActionResult(True, result.message, script.output())
+    error_output = script.error_output()[:MAX_ERROR_TEXT_LENGTH]
+    return ActionResult(
+        False, f"{result.message}: {error_output}" if error_output else result.message
+    )
 
 
 def _start_program(action: ProgramAction) -> subprocess.Popen:
@@ -111,7 +164,18 @@ def _start_program(action: ProgramAction) -> subprocess.Popen:
         raise LaunchError(f"Programm konnte nicht gestartet werden: {error}") from error
 
 
-def _start_script(action: ScriptAction) -> subprocess.Popen:
+def _start_output_script(action: OutputAction) -> OutputProcess:
+    try:
+        return OutputProcess(lambda stdout, stderr: _start_script(action, stdout, stderr))
+    except OSError as error:
+        raise LaunchError(f"Ausgabe konnte nicht erfasst werden: {error}") from error
+
+
+def _start_script(
+    action: ScriptAction | OutputAction,
+    stdout: BinaryIO | int = subprocess.DEVNULL,
+    stderr: BinaryIO | int = subprocess.DEVNULL,
+) -> subprocess.Popen:
     path = action.path
     arguments = _split(action.arguments, "Argumente")
     if not os.path.isfile(path):
@@ -119,7 +183,7 @@ def _start_script(action: ScriptAction) -> subprocess.Popen:
     if not os.access(path, os.X_OK):
         raise LaunchError(f"Skript ist nicht ausführbar: {path}")
     try:
-        return _spawn([path, *arguments])
+        return _spawn([path, *arguments], stdout, stderr)
     except FileNotFoundError as error:
         raise LaunchError(_missing_interpreter(path)) from error
     except OSError as error:
@@ -135,7 +199,11 @@ def _split(text: str, label: str) -> list[str]:
         raise LaunchError(f"{label}: Anführungszeichen sind nicht geschlossen.") from error
 
 
-def _spawn(command: list[str]) -> subprocess.Popen:
+def _spawn(
+    command: list[str],
+    stdout: BinaryIO | int = subprocess.DEVNULL,
+    stderr: BinaryIO | int = subprocess.DEVNULL,
+) -> subprocess.Popen:
     home = Path.home()
     if not home.is_dir():
         # Popen would report this like a missing program.
@@ -145,8 +213,8 @@ def _spawn(command: list[str]) -> subprocess.Popen:
         return subprocess.Popen(
             command,
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=stdout,
+            stderr=stderr,
             cwd=home,
             env=launch_environment(),
             start_new_session=True,
