@@ -60,3 +60,14 @@ def make_script(tmp_path):
         return path
 
     return make
+
+
+@pytest.fixture
+def connect_to(monkeypatch):
+    """Let the device worker find and open the given fake device."""
+
+    def connect(device_type):
+        monkeypatch.setattr(protocol, "discover", lambda: ["/dev/test"])
+        monkeypatch.setattr(protocol, "LiveS", device_type)
+
+    return connect

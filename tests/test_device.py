@@ -1,4 +1,5 @@
 import pytest
+from fake_device import FakeDevice
 
 from openloupe import protocol
 from openloupe.config import ButtonAppearance
@@ -8,7 +9,7 @@ from openloupe.rendering import render_button
 
 
 @pytest.mark.parametrize("with_icon", [False, True])
-def test_changes_during_upload_coalesce_to_latest_revision(monkeypatch, app, with_icon):
+def test_changes_during_upload_coalesce_to_latest_revision(connect_to, app, with_icon):
     initial = (render_button(ButtonAppearance(text="Alt")).rgb565,) * 15
     worker = DeviceWorker(initial)
     latest = (
@@ -24,16 +25,7 @@ def test_changes_during_upload_coalesce_to_latest_revision(monkeypatch, app, wit
     acknowledgements = []
     worker.synchronized.connect(acknowledgements.append)
 
-    class Device:
-        def __init__(self, path, stop):
-            pass
-
-        def connect(self):
-            pass
-
-        def version(self):
-            return "0.1.4"
-
+    class Device(FakeDevice):
         def draw(self, tiles, previous):
             drawn.append((tiles, previous))
             if len(drawn) == 1:
@@ -47,8 +39,7 @@ def test_changes_during_upload_coalesce_to_latest_revision(monkeypatch, app, wit
         def close(self):
             closed.append(True)
 
-    monkeypatch.setattr(protocol, "discover", lambda: ["/dev/test"])
-    monkeypatch.setattr(protocol, "LiveS", Device)
+    connect_to(Device)
     worker.run()
     assert drawn == [(initial, None), (latest, initial)]
     assert acknowledgements == [0, 2]
@@ -56,7 +47,7 @@ def test_changes_during_upload_coalesce_to_latest_revision(monkeypatch, app, wit
 
 
 @pytest.mark.parametrize("with_icon", [False, True])
-def test_reconnect_resends_full_latest_configuration(monkeypatch, app, with_icon):
+def test_reconnect_resends_full_latest_configuration(monkeypatch, connect_to, app, with_icon):
     initial = (render_button(ButtonAppearance(text="Alt")).rgb565,) * 15
     worker = DeviceWorker(initial)
     latest = (
@@ -69,16 +60,14 @@ def test_reconnect_resends_full_latest_configuration(monkeypatch, app, with_icon
     ) * 15
     attempts, closed, drawn = [], [], []
 
-    class Device:
+    class Device(FakeDevice):
         def __init__(self, path, stop):
+            super().__init__(path, stop)
             attempts.append(True)
 
         def connect(self):
             if len(attempts) == 1:
                 raise protocol.DeviceError("disconnected")
-
-        def version(self):
-            return "0.1.4"
 
         def draw(self, tiles, previous):
             drawn.append((tiles, previous))
@@ -87,8 +76,7 @@ def test_reconnect_resends_full_latest_configuration(monkeypatch, app, with_icon
         def close(self):
             closed.append(True)
 
-    monkeypatch.setattr(protocol, "discover", lambda: ["/dev/test"])
-    monkeypatch.setattr(protocol, "LiveS", Device)
+    connect_to(Device)
     monkeypatch.setattr(worker, "_pause", lambda seconds: worker.set_tiles(latest, 1))
     worker.run()
     assert len(attempts) == 2
@@ -97,7 +85,9 @@ def test_reconnect_resends_full_latest_configuration(monkeypatch, app, with_icon
 
 
 @pytest.mark.parametrize("with_icon", [False, True])
-def test_disconnect_during_update_reconnects_with_full_latest_tiles(monkeypatch, app, with_icon):
+def test_disconnect_during_update_reconnects_with_full_latest_tiles(
+    monkeypatch, connect_to, app, with_icon
+):
     initial = (render_button(ButtonAppearance(text="Alt")).rgb565,) * 15
     intermediate = (render_button(ButtonAppearance(text="Zwischenstand")).rgb565,) * 15
     latest = (
@@ -112,16 +102,7 @@ def test_disconnect_during_update_reconnects_with_full_latest_tiles(monkeypatch,
     drawn, acknowledgements, closed = [], [], []
     worker.synchronized.connect(acknowledgements.append)
 
-    class Device:
-        def __init__(self, path, stop):
-            pass
-
-        def connect(self):
-            pass
-
-        def version(self):
-            return "0.1.4"
-
+    class Device(FakeDevice):
         def draw(self, tiles, previous):
             drawn.append((tiles, previous))
             if len(drawn) == 1:
@@ -134,8 +115,7 @@ def test_disconnect_during_update_reconnects_with_full_latest_tiles(monkeypatch,
         def close(self):
             closed.append(True)
 
-    monkeypatch.setattr(protocol, "discover", lambda: ["/dev/test"])
-    monkeypatch.setattr(protocol, "LiveS", Device)
+    connect_to(Device)
     monkeypatch.setattr(worker, "_pause", lambda seconds: worker.set_tiles(latest, 2))
     worker.run()
     assert drawn == [(initial, None), (intermediate, initial), (latest, None)]
@@ -152,3 +132,81 @@ def test_worker_rejects_mutable_tiles_without_changing_revision(app):
         worker.set_tiles((bytearray(16200),) * 15, 1)
     assert worker._tiles == initial
     assert worker._revision == 0
+
+
+TILES = (bytes(16200),) * 15
+
+
+def test_quick_touches_are_reported_individually_while_idle_and_during_upload(connect_to, app):
+    worker = DeviceWorker(TILES)
+    touches = []
+    worker.touched.connect(touches.append)
+
+    class Device(FakeDevice):
+        def draw(self, tiles, previous):
+            self.touches += [3, 3]
+
+        def poll(self):
+            self.touches += [7, 7]
+            worker.stop()
+
+    connect_to(Device)
+    worker.run()
+    assert touches == [3, 3, 7, 7]
+
+
+def test_pending_vibration_requests_result_in_one_vibration(connect_to, app):
+    worker = DeviceWorker(TILES)
+    events = []
+
+    class Device(FakeDevice):
+        def poll(self):
+            events.append("poll")
+            if events.count("poll") == 1:
+                worker.request_vibration()
+                worker.request_vibration()
+            elif events.count("poll") == 3:
+                worker.stop()
+
+        def vibrate(self):
+            events.append("vibrate")
+
+    connect_to(Device)
+    worker.run()
+    assert events == ["poll", "vibrate", "poll", "poll"]
+
+
+def test_vibration_requested_while_disconnected_is_dropped(connect_to, app):
+    worker = DeviceWorker(TILES)
+    worker.request_vibration()
+
+    class Device(FakeDevice):
+        def poll(self):
+            worker.stop()
+
+        def vibrate(self):
+            pytest.fail("Outdated vibration")
+
+    connect_to(Device)
+    worker.run()
+
+
+def test_disconnect_while_idle_is_reported_and_reconnects(connect_to, app, monkeypatch):
+    worker = DeviceWorker(TILES)
+    messages, drawn = [], []
+    worker.status_changed.connect(messages.append)
+
+    class Device(FakeDevice):
+        def draw(self, tiles, previous):
+            drawn.append(previous)
+
+        def poll(self):
+            if len(drawn) == 2:
+                worker.stop()
+            raise protocol.DeviceError("unplugged")
+
+    connect_to(Device)
+    monkeypatch.setattr(worker, "_pause", lambda seconds: None)
+    worker.run()
+    assert drawn == [None, None]
+    assert messages.count("Verbindungsfehler · unplugged") == 1

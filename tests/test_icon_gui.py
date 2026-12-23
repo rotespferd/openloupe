@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from fake_device import FakeDevice
 from PySide6.QtGui import QImage, QPainter, QPalette
 from PySide6.QtTest import QTest
 
@@ -130,22 +131,10 @@ def test_complete_offline_restart_and_simulated_device_output(window, app, monke
     worker = DeviceWorker(widget.tiles)
     drawn = []
 
-    class Device:
-        def __init__(self, *args):
-            pass
-
-        def connect(self):
-            pass
-
-        def version(self):
-            return "0.1.4"
-
+    class Device(FakeDevice):
         def draw(self, tiles, previous):
             drawn.append(tiles)
             worker.stop()
-
-        def close(self):
-            pass
 
     try:
         monkeypatch.setattr(protocol, "discover", lambda: ["/dev/test"])
