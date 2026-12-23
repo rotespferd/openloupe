@@ -1,10 +1,12 @@
 import json
 import shlex
+from types import SimpleNamespace
 
 import pytest
 
-from openloupe import output_process
+from openloupe import applications, output_process
 from openloupe.actions import NoAction, OutputAction, ProgramAction, ScriptAction
+from openloupe.applications import LaunchCommand
 from openloupe.runner import ActionResult, ActionRunner
 
 WRITE_ARGUMENTS = """
@@ -153,6 +155,49 @@ def test_unusable_input_is_reported_as_result(run, action, message):
     result = run(action)
     assert not result.ok
     assert message in result.message
+
+
+def test_application_uses_its_current_command_and_directory(
+    run, add_application, make_script, tmp_path, wait_until
+):
+    script, target = make_script(WRITE_ARGUMENTS), tmp_path / "result.json"
+    directory = tmp_path / "work"
+    directory.mkdir()
+    action = ProgramAction(app="app.desktop")
+    add_application("app", Exec="openloupe-outdated-program")
+    assert run(action) == ActionResult(False, "Programm nicht gefunden: openloupe-outdated-program")
+    add_application("app", Exec=f'"{script}" "{target}" "zwei Worte" %U', Path=directory)
+    assert run(action) == ActionResult(True, "Gestartet")
+    wait_until(target.exists)
+    assert json.loads(target.read_text()) == {
+        "arguments": ["zwei Worte"],
+        "cwd": str(directory.resolve()),
+    }
+
+
+def test_missing_working_directory_of_an_application_is_named(run, add_application):
+    add_application("app", Path="/missing/directory")
+    assert run(ProgramAction(app="app.desktop")) == ActionResult(
+        False, "Arbeitsverzeichnis nicht gefunden: /missing/directory"
+    )
+
+
+@pytest.mark.parametrize(
+    ("reports_start", "code", "expected"),
+    [
+        (True, 0, ActionResult(True, "Gestartet")),
+        (True, 1, ActionResult(False, "Anwendung konnte nicht gestartet werden: Exit-Code 1")),
+        (False, 1, ActionResult(True, "Gestartet")),
+    ],
+)
+def test_exit_code_counts_only_for_commands_that_report_the_start(
+    run, make_script, monkeypatch, reports_start, code, expected
+):
+    script = make_script(f"raise SystemExit({code})")
+    command = LaunchCommand((str(script),), reports_start=reports_start)
+    platform = SimpleNamespace(launch_command=lambda app_id: command)
+    monkeypatch.setattr(applications, "_platform", platform)
+    assert run(ProgramAction(app="org.example.App")) == expected
 
 
 def test_missing_home_is_not_reported_as_missing_program(run, monkeypatch, tmp_path):

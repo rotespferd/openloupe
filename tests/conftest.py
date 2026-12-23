@@ -9,7 +9,7 @@ import pytest  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from openloupe import protocol  # noqa: E402
+from openloupe import applications, desktop_entries, protocol  # noqa: E402
 from openloupe.config import DEFAULT_CONFIGURATION  # noqa: E402
 from openloupe.gui import MainWindow  # noqa: E402
 
@@ -61,6 +61,34 @@ def make_script(tmp_path):
         return path
 
     return make
+
+
+@pytest.fixture
+def linux_applications(tmp_path, monkeypatch):
+    """Empty application directories for the user and the system, used on every platform."""
+    monkeypatch.setattr(applications, "_platform", desktop_entries)
+    user, system = tmp_path / "data-user", tmp_path / "data-system"
+    monkeypatch.setenv("XDG_DATA_HOME", str(user))
+    monkeypatch.setenv("XDG_DATA_DIRS", str(system))
+    for variable in ("LC_ALL", "LC_MESSAGES", "LANG", "XDG_CURRENT_DESKTOP"):
+        monkeypatch.delenv(variable, raising=False)
+    return SimpleNamespace(user=user / "applications", system=system / "applications")
+
+
+@pytest.fixture
+def add_application(linux_applications):
+    """Write a desktop entry; its relative path without suffix becomes the identifier."""
+
+    def add(name, system=False, **values):
+        root = linux_applications.system if system else linux_applications.user
+        path = root / f"{name}.desktop"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        values = {"Type": "Application", "Name": name, "Exec": "true"} | values
+        lines = ["[Desktop Entry]", *(f"{key}={value}" for key, value in values.items())]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return path
+
+    return add
 
 
 @pytest.fixture

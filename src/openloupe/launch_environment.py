@@ -1,6 +1,7 @@
 """Environment for programs that must not inherit OpenLoupe's own Python setup."""
 
 import os
+import shutil
 import sys
 from collections.abc import Mapping
 
@@ -25,3 +26,8 @@ def launch_environment(
             entry for entry in environment["PATH"].split(os.pathsep) if entry != own_directory
         )
     return environment
+
+
+def find_program(name: str) -> str | None:
+    """Locate an executable the way a started program would find it."""
+    return shutil.which(name, path=launch_environment().get("PATH"))
