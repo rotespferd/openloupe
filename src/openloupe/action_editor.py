@@ -1,14 +1,17 @@
 """Action assignment and test controls for the currently selected touch button."""
 
 import os
+from collections.abc import Callable
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
+    QDialog,
     QFileDialog,
     QLabel,
     QLineEdit,
     QPushButton,
+    QSizePolicy,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -25,10 +28,12 @@ from .actions import (
     ScriptAction,
     is_complete,
 )
+from .app_picker import ApplicationPickerDialog
+from .applications import find_application, installed_applications
 from .errors import ConfigError
 
 INCOMPLETE_HINTS = {
-    ProgramAction.type: "Bitte einen Befehl eingeben.",
+    ProgramAction.type: "Bitte eine Anwendung auswählen oder einen Befehl eingeben.",
     ScriptAction.type: "Bitte ein Skript auswählen.",
     OutputAction.type: "Bitte ein Skript auswählen.",
 }
@@ -71,8 +76,19 @@ class ButtonActionEditor(QWidget):
         self.type.currentIndexChanged.connect(self._type_changed)
         layout.addWidget(self.type)
 
+        self.app_name = QLabel()
+        self.app_name.setTextFormat(Qt.TextFormat.PlainText)
+        self.app_name.setWordWrap(True)
+        # A long identifier must not widen the sidebar; the tooltip shows it completely.
+        policy = self.app_name.sizePolicy()
+        policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored)
+        self.app_name.setSizePolicy(policy)
+        self.choose_app = QPushButton("Anwendung auswählen …")
+        self.choose_app.clicked.connect(self.open_app_picker)
         self.command = self._line_edit("Befehl mit Argumenten")
-        self.program_fields = self._field_group("Befehl:", self.command)
+        self.program_fields = self._field_group(
+            "Anwendung:", self.app_name, self.choose_app, "Oder Befehl:", self.command
+        )
         layout.addWidget(self.program_fields)
 
         self.path = self._line_edit("Absoluter Pfad der Skriptdatei")
@@ -108,6 +124,8 @@ class ButtonActionEditor(QWidget):
         self.action = action
         with QSignalBlocker(self.type):
             self.type.setCurrentIndex(self.type.findData(action.type))
+        self.app_name.setText(_application_label(action))
+        self.app_name.setToolTip(action.app or "" if isinstance(action, ProgramAction) else "")
         self._fill(self.command, action.command if isinstance(action, ProgramAction) else "")
         uses_script = isinstance(action, ScriptAction | OutputAction)
         script = action if uses_script else ScriptAction()
@@ -148,29 +166,48 @@ class ButtonActionEditor(QWidget):
             self.action_edited.emit(self.index, action)
         return True
 
+    def open_app_picker(self):
+        app_id = self.action.app if isinstance(self.action, ProgramAction) else None
+        # The list is read again each time to include newly installed applications.
+        dialog = ApplicationPickerDialog(installed_applications(), app_id, self)
+        self._open_dialog(dialog, lambda: self._application_chosen(dialog.selected_id))
+
     def open_picker(self):
-        self.reject_picker()
         dialog = QFileDialog(self, "Skript auswählen", os.path.dirname(self.action.path))
         dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
-        dialog.accepted.connect(lambda: self._script_chosen(dialog))
-        dialog.finished.connect(lambda: self._picker_closed(dialog))
-        dialog.finished.connect(dialog.deleteLater)
-        self.dialog = dialog
-        dialog.open()
+        self._open_dialog(dialog, lambda: self._script_chosen(dialog.selectedFiles()[0]))
 
     def reject_picker(self):
         if self.dialog is not None:
             self.dialog.reject()
 
-    def _script_chosen(self, dialog: QFileDialog):
+    def _open_dialog(self, dialog: QDialog, publish_choice: Callable[[], None]):
+        self.reject_picker()
+        dialog.accepted.connect(lambda: self._picker_accepted(dialog, publish_choice))
+        dialog.finished.connect(lambda: self._picker_closed(dialog))
+        dialog.finished.connect(dialog.deleteLater)
+        self.dialog = dialog
+        dialog.open()
+
+    def _picker_accepted(self, dialog: QDialog, publish_choice: Callable[[], None]):
         if self.dialog is not dialog:
             return
-        # Committing refreshes this editor, which must not reject the accepted dialog.
+        # Publishing refreshes this editor, which must not reject the accepted dialog.
         self.dialog = None
-        self.path.setText(dialog.selectedFiles()[0])
+        publish_choice()
+
+    def _application_chosen(self, app_id: str):
+        # The application also replaces a command that is still being typed.
+        self.command.clear()
+        action = ProgramAction(app=app_id)
+        if action != self.action:
+            self.action_edited.emit(self.index, action)
+
+    def _script_chosen(self, path: str):
+        self.path.setText(path)
         self.commit()
 
-    def _picker_closed(self, dialog: QFileDialog):
+    def _picker_closed(self, dialog: QDialog):
         if self.dialog is dialog:
             self.dialog = None
 
@@ -235,3 +272,10 @@ class ButtonActionEditor(QWidget):
         for item in items:
             layout.addWidget(QLabel(item) if isinstance(item, str) else item)
         return group
+
+
+def _application_label(action: Action) -> str:
+    if not isinstance(action, ProgramAction) or action.app is None:
+        return "Keine ausgewählt"
+    application = find_application(action.app)
+    return application.name if application else f"{action.app} (nicht installiert)"
