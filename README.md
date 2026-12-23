@@ -52,8 +52,8 @@ nicht verändert. Es gibt keine Animationen, Profile oder Hintergrunddienste.
 
 ## Aktionen
 
-Jede Touchfläche hat genau eine Aktion: „Keine“, „Programm starten“ oder „Skript
-starten“. Antippen am Gerät startet sie beim Berühren, nicht erst beim Loslassen. Halten
+Jede Touchfläche hat genau eine Aktion: „Keine“, „Programm starten“, „Skript
+starten“ oder „Skriptausgabe anzeigen“. Antippen am Gerät startet sie beim Berühren, nicht erst beim Loslassen. Halten
 und Wischen lösen nicht erneut aus. „Jetzt ausführen“ in der Seitenleiste startet
 dieselbe Aktion auch ohne Gerät; ein Klick auf eine Touchfläche in der Anwendung wählt
 sie nur aus. OpenLoupe muss dafür geöffnet oder minimiert sein.
@@ -61,11 +61,12 @@ sie nur aus. OpenLoupe muss dafür geöffnet oder minimiert sein.
 Beim Antippen leuchtet der Button kurz auf, und das Gerät vibriert. Das gilt auch, wenn
 sein Skript noch läuft und deshalb nicht erneut startet. „Vibration beim Antippen“
 unter den Touchflächen schaltet die Vibration für alle Buttons ab. Touchflächen ohne
-Aktion oder ohne eingetragenen Befehl reagieren nicht. Schlägt eine Aktion fehl, zeigt
-der Button 3 Sekunden lang „Fehler“ und danach wieder seine Gestaltung. Ergebnis oder
+Aktion oder ohne eingetragenen Befehl reagieren nicht. Schlägt ein Programm- oder
+Skriptstart fehl, zeigt der Button 3 Sekunden lang „Fehler“ und danach wieder seine
+Gestaltung. Ergebnis oder
 Fehlerursache stehen in der Seitenleiste unter „Jetzt ausführen“.
 
-Befehl, Pfad und Argumente gelten erst nach abgeschlossener
+Befehl, Pfad, Argumente und Intervall gelten erst nach abgeschlossener
 Eingabe, also mit der Eingabetaste, beim Verlassen des Felds, beim Wechsel der
 Touchfläche, bei „Jetzt ausführen“ oder beim Schließen. Ein Wechsel der Aktion
 verwirft deren bisherige Einstellungen, erhält aber Text, Icon und Farben.
@@ -78,12 +79,57 @@ verwirft deren bisherige Einstellungen, erhält aber Text, Icon und Farben.
   der absolute Pfad, nicht der Inhalt; Änderungen an der Datei wirken beim nächsten
   Lauf. Ein Exit-Code ungleich 0 gilt als Fehler. Solange das Skript läuft, startet
   derselbe Button keine zweite Instanz.
+- **Skriptausgabe anzeigen:** ein Skript, dessen Ausgabe auf dem Button erscheint und
+  regelmäßig aktualisiert wird, siehe [unten](#skriptausgaben).
 
 Skripte müssen ausführbar sein (`chmod +x skript.sh`) und in der ersten Zeile ihren
 Interpreter nennen. Unter NixOS fehlt `/bin/bash`; `#!/usr/bin/env bash` funktioniert
 dort und unter macOS. Programme und Skripte laufen mit den Rechten des Nutzers im
-Home-Verzeichnis, ihre Ausgaben werden verworfen. Sie laufen nach dem Schließen von
-OpenLoupe weiter.
+Home-Verzeichnis. Mit „Programm starten“ und „Skript starten“ gestartete laufen nach dem
+Schließen von OpenLoupe weiter, ihre Ausgaben werden verworfen.
+
+### Skriptausgaben
+
+Das Skript läuft beim Start von OpenLoupe, nach jeder Änderung seiner Einstellungen und
+danach im eingestellten Intervall von 1 Sekunde bis 24 Stunden, auch ohne Gerät. Antippen
+und „Jetzt ausführen“ aktualisieren sofort. Läuft das Skript noch, entfällt der
+Durchgang. Beim Schließen von OpenLoupe wird ein laufendes Ausgabe-Skript beendet.
+
+Ein Beispiel für macOS und Linux zeigt den belegten Speicherplatz, ab 90 % auf Rot:
+
+```sh
+#!/bin/sh
+used=$(df -P "$HOME" | awk 'NR == 2 { sub("%", "", $5); print $5 }')
+if [ "$used" -ge 90 ]; then
+  printf '{"text": "Disk\\n%s %%", "background": "#C00000"}\n' "$used"
+else
+  printf 'Disk\n%s %%\n' "$used"
+fi
+```
+
+Als Datei speichern, mit `chmod +x` ausführbar machen und als Skriptdatei auswählen.
+
+Die Standardausgabe erscheint als Text wie eine feste Beschriftung ohne Icon. Ist sie ein
+**JSON-Objekt**, gelten daraus diese Felder, alle optional:
+
+| Feld | Bedeutung |
+| --- | --- |
+| `text` | angezeigter Text |
+| `background` | Hintergrundfarbe als `#RRGGBB` |
+| `foreground` | Schriftfarbe als `#RRGGBB` |
+
+Fehlende Farben kommen aus der Seitenleiste; die automatische Schriftfarbe richtet sich
+nach dem angezeigten Hintergrund. Ungültige Werte gelten als fehlend und werden in der
+Seitenleiste genannt, unbekannte Felder ignoriert. Jede andere Ausgabe, auch
+unvollständiges JSON, erscheint wörtlich. Mehr als 2.000 Zeichen werden gekürzt. Nichts
+davon verändert die gespeicherte Konfiguration. Fester Text und Icon des Buttons sind
+währenddessen ausgeblendet und erscheinen nach einem Wechsel der Aktion wieder.
+
+Lässt sich das Skript nicht starten, endet es mit einem Exit-Code ungleich 0, läuft es
+länger als **10 Sekunden** oder schreibt es mehr als 1 MiB, zeigt der Button „Fehler“, bis
+ein späterer Durchgang gelingt. Bei Überschreitung bricht OpenLoupe das Skript samt seinen
+Kindprozessen ab. Die Seitenleiste nennt die Ursache, bei einem Exit-Code auch den Anfang
+der Fehlerausgabe.
 
 ## macOS
 
@@ -189,6 +235,7 @@ und Hintergrund bleiben sichtbar. Ein anderes Icon wird nur ausdrücklich gewäh
 | `none` | keine |
 | `program` | `app`: Anwendungskennung oder `null`; `command`: Befehl. Höchstens eines davon ist gefüllt. |
 | `script` | `path`: absoluter Pfad oder leer; `arguments`: Argumente als Text |
+| `output` | wie `script`, zusätzlich `interval`: ganze Sekunden von 1 bis 86400 |
 
 `vibration` schaltet die Vibration beim Antippen für alle Buttons. `app` ist für eine
 kommende Funktion vorgesehen und noch nicht einstellbar; eine eingetragene Anwendung
@@ -281,7 +328,8 @@ dauerhafte Anzeige bei geöffneter Anwendung (vom Benutzer bestätigt). Nach Bee
 wird das Display schwarz, sowohl mit als auch ohne Abschlussnachricht.
 
 Am Live S (0.1.4) unter NixOS mit KDE/Wayland geprüft: Nix-Build, Verbindung, Auslösen
-beim Berühren und Halten, Aufleuchten, abschaltbare Vibration und Fehleranzeige. Unter
+beim Berühren und Halten, Aufleuchten, abschaltbare Vibration und Fehleranzeige; außerdem die vom Gerät bestätigte
+Übertragung offline ermittelter und danach laufend aktualisierter Skriptausgaben. Unter
 Sway und für die Touch-Eingabe unter macOS steht der Hardwaretest aus.
 
 PySide6/Qt und die übrigen Abhängigkeiten behalten ihre jeweiligen Lizenzen.
