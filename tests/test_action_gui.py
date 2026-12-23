@@ -87,8 +87,10 @@ def test_script_path_expands_home_and_rejects_relative_path(window, monkeypatch,
     assert window.actions[0] == expected
     assert editor.path.text() == expected.path
     editor.path.setText("skript.sh")
-    monkeypatch.setattr(window.runner, "run", lambda *args: pytest.fail("Must not run"))
+    run_requests = []
+    editor.run_requested.connect(run_requests.append)
     editor.run.click()
+    assert run_requests == []
     assert window.actions[0] == expected
     assert "absolut" in editor.status.text()
     editor.path.setText(expected.path)
@@ -134,11 +136,11 @@ def test_run_commits_pending_input_and_reports_success_and_failure(
 
 def test_result_stays_with_its_button_and_keeps_input_in_progress(window, make_script, wait_until):
     window.set_action(0, ScriptAction(str(make_script("raise SystemExit(3)"))))
-    window.run_action(0)
+    window.action_controller.execute(0)
     window.select_key(1)
     choose_type(window, "program")
     window.action_editor.command.setText("half typed")
-    wait_until(lambda: window.action_status.get(0) == "Fehler: Exit-Code 3")
+    wait_until(lambda: window.action_controller.status(0) == "Fehler: Exit-Code 3")
     assert window.action_editor.command.text() == "half typed"
     assert "Exit-Code" not in window.action_editor.status.text()
     window.select_key(0)
@@ -150,11 +152,13 @@ def test_result_stays_with_its_button_and_keeps_input_in_progress(window, make_s
 
 def test_changed_action_discards_result_of_running_script(window, make_script, app):
     window.set_action(0, ScriptAction(str(make_script("import time; time.sleep(0.2)"))))
-    window.run_action(0)
+    window.action_controller.execute(0)
+    window.set_action(0, ScriptAction(str(make_script("import time; time.sleep(0.2)", "b.py"))))
+    window.action_controller.execute(0)
+    assert window.action_controller.status(0) == "Läuft …"  # Not blocked by the old script.
     window.set_action(0, ProgramAction(command="other"))
-    assert not window.runner.is_running(0)
     QTest.qWait(400)
-    assert window.action_status == {}
+    assert window.action_controller.status(0) == ""
 
 
 def test_file_dialog_assigns_script_and_cancel_keeps_assignment(window, make_script):
