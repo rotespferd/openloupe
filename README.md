@@ -55,7 +55,7 @@ nicht verändert. Es gibt keine Animationen, Profile oder Hintergrunddienste.
 Jede Touchfläche hat genau eine Aktion: „Keine“, „Programm starten“, „Skript
 starten“, „Skriptausgabe anzeigen“ oder „Tastenkürzel ausführen“. Antippen am Gerät
 startet sie beim Berühren, nicht erst beim Loslassen. Halten und Wischen lösen nicht
-erneut aus. „Jetzt ausführen“ in der Seitenleiste startet dieselbe Aktion auch ohne Gerät; ein Klick auf eine Touchfläche in der Anwendung wählt
+erneut aus; nur Tastenkürzel lassen sich [halten](#tastenkürzel). „Jetzt ausführen“ in der Seitenleiste startet dieselbe Aktion auch ohne Gerät; ein Klick auf eine Touchfläche in der Anwendung wählt
 sie nur aus. OpenLoupe muss dafür geöffnet oder minimiert sein.
 
 Beim Antippen leuchtet der Button kurz auf, und das Gerät vibriert. Das gilt auch, wenn
@@ -163,12 +163,23 @@ der Fehlerausgabe.
 Ein Tastenkürzel besteht aus beliebig vielen Modifiern und höchstens einer weiteren Taste,
 etwa „Meta links + L“, „F13“ oder „Alt rechts“ allein. Es wird aus Kontrollkästchen und
 einer Tastenliste zusammengestellt, ohne es zu drücken; in der Liste lässt sich durch
-Tippen suchen. Beim Berühren wird es genau einmal gedrückt und sofort losgelassen, auch
-wenn der Finger länger aufliegt. Es wirkt auf das Programm im Vordergrund und auf globale
-Tastenkürzel, auch bei minimiertem OpenLoupe.
+Tippen suchen. Es wirkt auf das Programm im Vordergrund und auf globale Tastenkürzel, auch
+bei minimiertem OpenLoupe. Die **Auslöseart** bestimmt, wie lange es gedrückt wird:
+
+- **Einmal** (Vorgabe): Beim Berühren wird es genau einmal gedrückt und sofort
+  losgelassen, auch wenn der Finger länger aufliegt.
+- **Halten, solange berührt:** Es bleibt gedrückt, bis der Finger abhebt, auch wenn er auf
+  eine andere Touchfläche gleitet. Solange leuchtet der Button; vibriert wird nur zu Beginn.
+  Halten mehrere Buttons dieselbe Taste, lässt erst der letzte sie los.
+
+Ein gehaltenes Kürzel wird auch losgelassen, wenn die Verbindung zum Gerät abbricht, die
+Aktion oder ihre Auslöseart geändert oder OpenLoupe geschlossen wird. Bemerkt OpenLoupe den
+Verbindungsabbruch nicht sofort, dauert das bis zu etwa 5 Sekunden. Nach einem Absturz kann
+eine Taste gedrückt bleiben.
 
 „Jetzt ausführen“ löst erst nach einem Countdown von 3 Sekunden aus, damit man in das
-Zielprogramm wechseln kann. Eine Änderung der Aktion bricht ihn ab.
+Zielprogramm wechseln kann, und hält das Kürzel bei „Halten“ 1 Sekunde lang. Eine Änderung
+der Aktion bricht beides ab.
 
 Gemeint ist immer die **Position einer Taste**, nicht das Zeichen. Die Liste bezeichnet die
 Tasten wie eine US-Tastatur: Auf einer deutschen Tastatur löst der Eintrag „Z“ die Taste
@@ -308,8 +319,8 @@ etwa `com.apple.TextEdit`. Kennungen sind nicht zwischen beiden übertragbar.
 `keys` enthält Tastennamen nach
 [KeyboardEvent.code](https://www.w3.org/TR/uievents-code/), etwa
 `["ControlLeft", "ShiftLeft", "KeyK"]`: jede Taste höchstens einmal und höchstens eine, die
-kein Modifier ist. Alle Namen stehen in `src/openloupe/keys.py`. `hold` ist für das Halten
-während der Berührung vorgesehen und löst bisher wie `once` einmal aus. Weitere
+kein Modifier ist. Alle Namen stehen in `src/openloupe/keys.py`. `once` löst das Kürzel
+einmal aus, `hold` hält es während der Berührung. Weitere
 Aktionstypen können hinzukommen, ohne vorhandene Belegungen zu ändern. Dateien mit
 unbekanntem Typ werden abgelehnt und nicht überschrieben.
 
@@ -362,8 +373,9 @@ GUI, JSON, Prozessstart, Tastenauslösung und Gerätekommunikation sind getrennt
 USB-Kommunikation und Tastenauslösung laufen in je einem eigenen Thread und blockieren die
 Oberfläche nicht. Neue Gestaltungsstände
 ersetzen ausstehende Zwischenstände; während einer Übertragung geänderte Inhalte werden danach
-übertragen. Berührungen werden dagegen einzeln weitergegeben und nach einer
-unterbrochenen Verbindung nicht nachgeholt. Der Prototyp verwendet das erste gefundene Live S.
+übertragen. Beginn und Ende von Berührungen werden dagegen einzeln und in Reihenfolge
+weitergegeben und nach einer unterbrochenen Verbindung nicht nachgeholt; noch andauernde
+Berührungen gelten mit ihr als beendet. Der Prototyp verwendet das erste gefundene Live S.
 
 ## Entwicklung und Tests
 
@@ -405,7 +417,7 @@ beim Berühren und Halten, Aufleuchten, abschaltbare Vibration und Fehleranzeige
 Tastenkürzel: Zusammenstellen und Auslösen von Meta+L, genau ein Zeichen bei langem
 Berühren, ein globales Kürzel bei minimiertem OpenLoupe und ein erneuter Programmstart ohne
 Freigabedialog. Die Meldung zur fehlenden Unterstützung wurde in einer Sway-Sitzung ohne
-Bildschirm geprüft. Offen sind Tastenkürzel unter GNOME und die Freigabe nach einem
+Bildschirm geprüft. Offen sind das Halten von Tastenkürzeln, Tastenkürzel unter GNOME und die Freigabe nach einem
 Neustart des Rechners. Unter
 Sway und für die Touch-Eingabe unter macOS steht der Hardwaretest aus.
 
