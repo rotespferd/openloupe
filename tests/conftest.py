@@ -6,10 +6,11 @@ from types import SimpleNamespace
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
+from fake_keyboard import FakeKeyboardBackend  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from openloupe import applications, desktop_entries, protocol  # noqa: E402
+from openloupe import applications, desktop_entries, keyboard, protocol  # noqa: E402
 from openloupe.config import DEFAULT_CONFIGURATION  # noqa: E402
 from openloupe.gui import MainWindow  # noqa: E402
 
@@ -25,6 +26,14 @@ def home(tmp_path_factory, monkeypatch):
     path = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(path))
     return path
+
+
+@pytest.fixture(autouse=True)
+def keyboard_backend(monkeypatch):
+    """Tests must never press real keys or ask the user for access."""
+    backend = FakeKeyboardBackend()
+    monkeypatch.setattr(keyboard, "_backend_type", backend)
+    return backend
 
 
 @pytest.fixture
