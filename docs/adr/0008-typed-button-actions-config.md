@@ -29,8 +29,8 @@ prüfbar bleibt und neue Typen die Bedeutung vorhandener Daten nicht verändern.
 - Das Dokument enthält `version: 3`, `device`, `vibration` und genau 15 `buttons`.
   Jeder Button behält die fünf Gestaltungsfelder aus Version 2 und erhält `action`.
 - `action` enthält immer `type` und genau die Felder dieses Typs. Vorgesehen sind
-  `none`, `program`, `script` und `output`, später ergänzt um `shortcut`. Gestaltung und Aktion sind unabhängig;
-  ein Aktionswechsel löscht weder Text noch Icon.
+  `none`, `program`, `script` und `output`, später ergänzt um `shortcut`. Gestaltung
+  und Aktion sind unabhängig; ein Aktionswechsel löscht weder Text noch Icon.
 - Programme werden entweder über eine plattformeigene Anwendungskennung
   (Desktop-Datei-ID unter Linux, Bundle-ID unter macOS) oder als freier Befehl
   gespeichert. Aufgelöste Programmpfade werden nicht gespeichert, da sie sich bei
@@ -69,8 +69,7 @@ prüfbar bleibt und neue Typen die Bedeutung vorhandener Daten nicht verändern.
 
 ### Confirmation
 
-`actions.py` definiert alle Typen samt strikter
-Feldprüfung, `config.py` Schema-Version 3 und den Import der Versionen 1 und 2.
+`actions.py` definiert alle Typen samt strikter Feldprüfung, `config.py` Schema-Version 3 und den Import der Versionen 1 und 2.
 `test_actions.py` und `test_config.py` prüfen den Roundtrip dieser Typen, die Ablehnung
 unbekannter Typen und Felder ohne Änderung der Datei sowie den Import. `test_gui.py` und
 `test_action_gui.py` prüfen, dass unverändertes Öffnen und Schließen Dateien der
