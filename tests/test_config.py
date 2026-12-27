@@ -79,7 +79,7 @@ def test_failed_replace_preserves_previous_file(tmp_path, monkeypatch):
     def fail(*args):
         raise OSError("disk error")
 
-    monkeypatch.setattr("openloupe.config.os.replace", fail)
+    monkeypatch.setattr("openloupe.atomic_file.os.replace", fail)
     with pytest.raises(OSError):
         save_config(path, with_buttons((replace(DEFAULT_BUTTONS[0], background="#FFFFFF"),) * 15))
     assert path.read_bytes() == original

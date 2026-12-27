@@ -6,6 +6,7 @@ never overtake its press.
 
 import contextlib
 import queue
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -24,7 +25,12 @@ from .keyboard_types import (
 
 __all__ = ["Access", "Keyboard"]
 
-_backend_type: Callable[[threading.Event], KeyboardBackend] | None = None
+if sys.platform == "linux":
+    from .keyboard_portal import PortalBackend
+
+    _backend_type: Callable[[threading.Event], KeyboardBackend] | None = PortalBackend
+else:
+    _backend_type = None
 
 TAP_S = 0.03
 # How late an access ended by the system is noticed while no keys are sent.

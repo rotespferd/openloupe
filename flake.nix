@@ -19,7 +19,8 @@
             src = self;
             pyproject = true;
             build-system = [ py.hatchling ];
-            dependencies = [ py.pyside6 py.platformdirs py.pyserial ];
+            dependencies = [ py.pyside6 py.platformdirs py.pyserial ]
+              ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ py.jeepney ];
             nativeBuildInputs = [ pkgs.qt6.wrapQtAppsHook ];
             buildInputs = [ pkgs.qt6.qtbase pkgs.qt6.qtsvg ]
               ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ pkgs.qt6.qtwayland ];
@@ -51,7 +52,7 @@
           pkgs = import nixpkgs { inherit system; };
           python = pkgs.python3.withPackages (py: [
             py.pyside6 py.platformdirs py.pyserial py.pytest
-          ]);
+          ] ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ py.jeepney ]);
           qtPackages = [ pkgs.qt6.qtbase pkgs.qt6.qtsvg ]
             ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ pkgs.qt6.qtwayland ];
         in {
