@@ -123,6 +123,10 @@ class MainWindow(QMainWindow):
         self.action_editor = ButtonActionEditor()
         self.action_editor.action_edited.connect(self.set_action)
         self.action_editor.run_requested.connect(self.action_controller.execute)
+        keyboard = self.action_controller.keyboard
+        self.action_editor.shortcut_fields.access_requested.connect(keyboard.request_access)
+        keyboard.access_changed.connect(self.show_keyboard_access)
+        self.show_keyboard_access()
         self.action_editor.show_button(0, self.actions[0], "")
         editor.addWidget(self.action_editor)
         editor.addWidget(QLabel("Hintergrundfarbe (HEX):"))
@@ -323,6 +327,10 @@ class MainWindow(QMainWindow):
     def show_action_status(self, index: int):
         if index == self.selected:
             self.action_editor.show_status(self._action_status(index))
+
+    def show_keyboard_access(self):
+        keyboard = self.action_controller.keyboard
+        self.action_editor.shortcut_fields.show_access(keyboard.access, keyboard.access_message)
 
     def _action_status(self, index: int) -> str:
         status = self.action_controller.status(index)
