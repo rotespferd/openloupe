@@ -143,7 +143,7 @@ class ButtonActionEditor(QWidget):
             with QSignalBlocker(self.interval):
                 self.interval.setValue(action.interval)
         if isinstance(action, ShortcutAction):
-            self.shortcut_fields.show_keys(action.keys)
+            self.shortcut_fields.show_shortcut(action.keys, action.mode)
         self.program_fields.setVisible(isinstance(action, ProgramAction))
         self.script_fields.setVisible(uses_script)
         self.interval_fields.setVisible(isinstance(action, OutputAction))
@@ -237,7 +237,7 @@ class ButtonActionEditor(QWidget):
                     self._entered_path(), self.arguments.text(), self.interval.value()
                 )
             case ShortcutAction():
-                return ShortcutAction(self.shortcut_fields.keys(), self.action.mode)
+                return ShortcutAction(self.shortcut_fields.keys(), self.shortcut_fields.mode())
             case _:
                 return self.action
 
