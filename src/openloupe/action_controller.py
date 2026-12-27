@@ -71,7 +71,7 @@ class ActionController(QObject):
         self._outputs: dict[int, ScriptOutput] = {}
         self._stopped = False
         self._highlights = _TemporaryState(HIGHLIGHT_MS, self)
-        self._highlights.changed.connect(self.display_changed)
+        self._highlights.changed.connect(self._highlight_changed)
         self._errors = _TemporaryState(ERROR_MS, self)
         self._errors.changed.connect(self.display_changed)
         self._runner = ActionRunner(self)
@@ -80,6 +80,7 @@ class ActionController(QObject):
         self._shortcuts = ShortcutTrigger(self)
         self._shortcuts.finished.connect(self._action_finished)
         self._shortcuts.status_changed.connect(self._set_status)
+        self._shortcuts.hold_ended.connect(self._hold_ended)
 
     @property
     def keyboard(self) -> Keyboard:
@@ -100,6 +101,8 @@ class ActionController(QObject):
         # Touches may still be queued by the device thread when the application closes.
         if self._stopped or not is_complete(self.actions[index]):
             return
+        if self._shortcuts.is_held(index):
+            return  # Another finger on the same button.
         self._highlights.begin(index)
         if self.vibration:
             self.vibration_requested.emit()
@@ -108,6 +111,10 @@ class ActionController(QObject):
             self._shortcuts.touch(index, action)
         else:
             self.execute(index)
+
+    def release(self, index: int) -> None:
+        """React to the end of a touch, which matters only to a shortcut that is held."""
+        self._shortcuts.release(index)
 
     def execute(self, index: int) -> None:
         """Run the action unless its script is still running; shortcuts wait for a countdown."""
@@ -165,7 +172,8 @@ class ActionController(QObject):
         return self._status.get(index, "")
 
     def highlighted(self, index: int) -> bool:
-        return self._highlights.is_active(index)
+        """Tell whether the button lights up: briefly, but at least as long as it is held."""
+        return self._highlights.is_active(index) or self._shortcuts.is_held(index)
 
     def display_error(self, index: int) -> bool:
         return self._errors.is_active(index)
@@ -191,7 +199,17 @@ class ActionController(QObject):
             self._errors.end(index)
         else:
             self._set_status(index, f"Fehler: {result.message}")
+            if isinstance(action, ShortcutAction) and action.mode == "hold":
+                self._highlights.end(index)  # Lighting up would mean that it is held.
             self._errors.begin(index)
+
+    def _highlight_changed(self, index: int) -> None:
+        if not self._shortcuts.is_held(index):
+            self.display_changed.emit(index)
+
+    def _hold_ended(self, index: int) -> None:
+        if not self._stopped and not self._highlights.is_active(index):
+            self.display_changed.emit(index)
 
     def _create_refresh_timer(self, index: int) -> QTimer:
         timer = QTimer(self)

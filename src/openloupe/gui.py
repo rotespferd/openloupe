@@ -197,6 +197,7 @@ class MainWindow(QMainWindow):
         self.worker.status_changed.connect(self.device_status)
         self.worker.synchronized.connect(self.synchronized)
         self.worker.touched.connect(self.action_controller.touch)
+        self.worker.released.connect(self.action_controller.release)
         self.action_controller.vibration_requested.connect(self.worker.request_vibration)
         self.worker.start()
         self.action_controller.start()
