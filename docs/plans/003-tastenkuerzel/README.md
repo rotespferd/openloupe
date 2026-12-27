@@ -23,7 +23,7 @@ Seitenleiste bis 003-04, dass Tastenkürzel dort noch nicht unterstützt werden.
 
 ## Überschneidungen
 
-003-02 und 003-03 ändern beide `action_editor.py`, `tests/test_shortcut_gui.py` und die
+003-02 und 003-03 ändern beide `shortcut_editor.py`, `tests/test_shortcut_gui.py` und die
 README. Sie sollten nicht parallel laufen.
 
 ## ADR-Prüfung

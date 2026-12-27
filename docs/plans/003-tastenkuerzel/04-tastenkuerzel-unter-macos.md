@@ -22,7 +22,8 @@ sodass sich Hex per Berührung zum Diktieren verwenden lässt.
 
 - Dieser Plan braucht einen Mac mit angeschlossenem Live S und Hex.
 - 003-02 liefert Halten über `Keyboard.press` und `release` samt sicherem Loslassen und
-  damit auch die Backend-Schnittstelle aus 003-01 (`open`, `send`, `process`, `close`).
+  damit auch die Backend-Schnittstelle aus 003-01 (`open`, `send`, `process`, `close`),
+  beschrieben als `KeyboardBackend` in `keyboard_types.py`.
 - 003-03 liefert `recorded_key` und `ShortcutRecorder` in `shortcut_recorder.py` sowie
   `layout_labels` in `keyboard_layout.py`.
 

@@ -22,7 +22,8 @@ auch bei Verbindungsabbruch, Aktionswechsel und Schließen sicher los.
 
 - 003-01 liefert `ShortcutAction` mit `mode` `once` und `hold` in `actions.py`,
   `Keyboard.press`, `release` und `tap` in `keyboard.py` sowie `ShortcutTrigger` mit
-  `touch`, `test`, `forget` und `shutdown` in `shortcut_trigger.py`.
+  `touch`, `test`, `forget` und `shutdown` in `shortcut_trigger.py`. Die Felder der
+  Seitenleiste liegen in `ShortcutFields` in `shortcut_editor.py`.
 
 ## Zuerst lesen
 

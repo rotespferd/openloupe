@@ -401,7 +401,12 @@ wird das Display schwarz, sowohl mit als auch ohne Abschlussnachricht.
 
 Am Live S (0.1.4) unter NixOS mit KDE/Wayland geprüft: Nix-Build, Verbindung, Auslösen
 beim Berühren und Halten, Aufleuchten, abschaltbare Vibration und Fehleranzeige; außerdem die vom Gerät bestätigte
-Übertragung offline ermittelter und danach laufend aktualisierter Skriptausgaben. Unter
+Übertragung offline ermittelter und danach laufend aktualisierter Skriptausgaben. Ebenso
+Tastenkürzel: Zusammenstellen und Auslösen von Meta+L, genau ein Zeichen bei langem
+Berühren, ein globales Kürzel bei minimiertem OpenLoupe und ein erneuter Programmstart ohne
+Freigabedialog. Die Meldung zur fehlenden Unterstützung wurde in einer Sway-Sitzung ohne
+Bildschirm geprüft. Offen sind Tastenkürzel unter GNOME und die Freigabe nach einem
+Neustart des Rechners. Unter
 Sway und für die Touch-Eingabe unter macOS steht der Hardwaretest aus.
 
 PySide6/Qt und die übrigen Abhängigkeiten behalten ihre jeweiligen Lizenzen.
