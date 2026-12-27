@@ -3,7 +3,14 @@ from dataclasses import asdict, replace
 
 import pytest
 
-from openloupe.actions import NoAction, OutputAction, ProgramAction, ScriptAction, action_data
+from openloupe.actions import (
+    NoAction,
+    OutputAction,
+    ProgramAction,
+    ScriptAction,
+    ShortcutAction,
+    action_data,
+)
 from openloupe.config import (
     DEFAULT_ACTIONS,
     DEFAULT_BUTTONS,
@@ -72,7 +79,7 @@ def test_failed_replace_preserves_previous_file(tmp_path, monkeypatch):
     def fail(*args):
         raise OSError("disk error")
 
-    monkeypatch.setattr("openloupe.config.os.replace", fail)
+    monkeypatch.setattr("openloupe.atomic_file.os.replace", fail)
     with pytest.raises(OSError):
         save_config(path, with_buttons((replace(DEFAULT_BUTTONS[0], background="#FFFFFF"),) * 15))
     assert path.read_bytes() == original
@@ -202,7 +209,9 @@ def test_v3_round_trip_preserves_every_action_type_and_vibration(tmp_path):
         ScriptAction("/home/ich/backup.sh", "--quick"),
         ScriptAction(),
         OutputAction("/home/ich/cpu.py", "--kurz", 60),
-        *DEFAULT_ACTIONS[6:],
+        ShortcutAction(("ControlLeft", "ShiftLeft", "KeyK")),
+        ShortcutAction(("AltRight",), "hold"),
+        *DEFAULT_ACTIONS[8:],
     )
     configuration = Configuration(DEFAULT_BUTTONS, actions, vibration=False)
     save_config(path, configuration)
@@ -211,6 +220,11 @@ def test_v3_round_trip_preserves_every_action_type_and_vibration(tmp_path):
         "type": "script",
         "path": "/home/ich/backup.sh",
         "arguments": "--quick",
+    }
+    assert json.loads(path.read_text())["buttons"][6]["action"] == {
+        "type": "shortcut",
+        "keys": ["ControlLeft", "ShiftLeft", "KeyK"],
+        "mode": "once",
     }
 
 
@@ -223,6 +237,7 @@ def _set_action(value):
     [
         _set_action({"type": "future", "speed": 3}),
         _set_action({"type": "none", "command": "true"}),
+        _set_action({"type": "shortcut", "keys": ["KeyA", "KeyB"], "mode": "once"}),
         _set_action(None),
         lambda data: data["buttons"][7].pop("action"),
         lambda data: data["buttons"][7].update(extra=1),

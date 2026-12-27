@@ -21,8 +21,8 @@ Seitenleiste so, wie sie auf der eigenen Tastatur beschriftet sind.
 ## Voraussetzungen
 
 - 003-01 liefert `keys.py` mit `KEYS`, `MODIFIERS`, `key_label` und `shortcut_label`,
-  `ShortcutAction` in `actions.py` und die Feldgruppe für Tastenkürzel in
-  `action_editor.py`.
+  `ShortcutAction` in `actions.py` und die Feldgruppe für Tastenkürzel als
+  `ShortcutFields` in `shortcut_editor.py`, eingebunden in `action_editor.py`.
 
 ## Zuerst lesen
 

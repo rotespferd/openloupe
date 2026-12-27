@@ -26,16 +26,19 @@ from .actions import (
     OutputAction,
     ProgramAction,
     ScriptAction,
+    ShortcutAction,
     is_complete,
 )
 from .app_picker import ApplicationPickerDialog
 from .applications import find_application, installed_applications
 from .errors import ConfigError
+from .shortcut_editor import ShortcutFields
 
 INCOMPLETE_HINTS = {
     ProgramAction.type: "Bitte eine Anwendung auswählen oder einen Befehl eingeben.",
     ScriptAction.type: "Bitte ein Skript auswählen.",
     OutputAction.type: "Bitte ein Skript auswählen.",
+    ShortcutAction.type: "Bitte mindestens eine Taste auswählen.",
 }
 
 
@@ -72,6 +75,7 @@ class ButtonActionEditor(QWidget):
         self.type.addItem("Programm starten", ProgramAction.type)
         self.type.addItem("Skript starten", ScriptAction.type)
         self.type.addItem("Skriptausgabe anzeigen", OutputAction.type)
+        self.type.addItem("Tastenkürzel ausführen", ShortcutAction.type)
         self.type.setAccessibleName("Aktion der Touchfläche")
         self.type.currentIndexChanged.connect(self._type_changed)
         layout.addWidget(self.type)
@@ -109,6 +113,10 @@ class ButtonActionEditor(QWidget):
         self.interval_fields = self._field_group("Aktualisieren alle:", self.interval)
         layout.addWidget(self.interval_fields)
 
+        self.shortcut_fields = ShortcutFields()
+        self.shortcut_fields.edited.connect(self.commit)
+        layout.addWidget(self.shortcut_fields)
+
         self.run = QPushButton("Jetzt ausführen")
         self.run.clicked.connect(self._run_clicked)
         layout.addWidget(self.run)
@@ -134,9 +142,12 @@ class ButtonActionEditor(QWidget):
         if isinstance(action, OutputAction):
             with QSignalBlocker(self.interval):
                 self.interval.setValue(action.interval)
+        if isinstance(action, ShortcutAction):
+            self.shortcut_fields.show_keys(action.keys)
         self.program_fields.setVisible(isinstance(action, ProgramAction))
         self.script_fields.setVisible(uses_script)
         self.interval_fields.setVisible(isinstance(action, OutputAction))
+        self.shortcut_fields.setVisible(isinstance(action, ShortcutAction))
         self._update_run_button()
         self._input_error = ""
         self.show_status(status)
@@ -152,6 +163,8 @@ class ButtonActionEditor(QWidget):
         """Publish pending input; return False if it is invalid and was not accepted."""
         with QSignalBlocker(self.interval):
             self.interval.interpretText()  # Typed digits only count once input is finished.
+        with QSignalBlocker(self.shortcut_fields):
+            self.shortcut_fields.accept_input()
         try:
             action = self._entered_action()
         except ConfigError as error:
@@ -223,6 +236,8 @@ class ButtonActionEditor(QWidget):
                 return OutputAction(
                     self._entered_path(), self.arguments.text(), self.interval.value()
                 )
+            case ShortcutAction():
+                return ShortcutAction(self.shortcut_fields.keys(), self.action.mode)
             case _:
                 return self.action
 

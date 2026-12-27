@@ -1,9 +1,7 @@
 """Validated, versioned JSON configuration with atomic replacement."""
 
 import json
-import os
 import re
-import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
@@ -11,6 +9,7 @@ from typing import Literal
 from platformdirs import user_config_path
 
 from .actions import Action, NoAction, action_data, parse_action
+from .atomic_file import replace_file
 from .errors import ConfigError
 
 KEY_COUNT = 15
@@ -171,19 +170,4 @@ def save_config(path: Path, configuration: Configuration) -> None:
             for button, action in zip(configuration.buttons, configuration.actions, strict=True)
         ],
     }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # A sibling temporary file keeps os.replace atomic on the same filesystem.
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=path.parent, prefix=".config-", delete=False
-        ) as stream:
-            temporary = Path(stream.name)
-            json.dump(data, stream, indent=2)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+    replace_file(path, json.dumps(data, indent=2) + "\n")

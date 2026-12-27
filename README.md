@@ -53,16 +53,16 @@ nicht verändert. Es gibt keine Animationen, Profile oder Hintergrunddienste.
 ## Aktionen
 
 Jede Touchfläche hat genau eine Aktion: „Keine“, „Programm starten“, „Skript
-starten“ oder „Skriptausgabe anzeigen“. Antippen am Gerät startet sie beim Berühren, nicht erst beim Loslassen. Halten
-und Wischen lösen nicht erneut aus. „Jetzt ausführen“ in der Seitenleiste startet
-dieselbe Aktion auch ohne Gerät; ein Klick auf eine Touchfläche in der Anwendung wählt
+starten“, „Skriptausgabe anzeigen“ oder „Tastenkürzel ausführen“. Antippen am Gerät
+startet sie beim Berühren, nicht erst beim Loslassen. Halten und Wischen lösen nicht
+erneut aus. „Jetzt ausführen“ in der Seitenleiste startet dieselbe Aktion auch ohne Gerät; ein Klick auf eine Touchfläche in der Anwendung wählt
 sie nur aus. OpenLoupe muss dafür geöffnet oder minimiert sein.
 
 Beim Antippen leuchtet der Button kurz auf, und das Gerät vibriert. Das gilt auch, wenn
 sein Skript noch läuft und deshalb nicht erneut startet. „Vibration beim Antippen“
 unter den Touchflächen schaltet die Vibration für alle Buttons ab. Touchflächen ohne
-Aktion oder ohne ausgewähltes Programm oder Skript reagieren nicht. Schlägt ein Programm- oder
-Skriptstart fehl, zeigt der Button 3 Sekunden lang „Fehler“ und danach wieder seine
+Aktion oder ohne ausgewähltes Programm, Skript oder Tastenkürzel reagieren nicht. Schlägt
+der Start oder das Auslösen fehl, zeigt der Button 3 Sekunden lang „Fehler“ und danach wieder seine
 Gestaltung. Ergebnis oder
 Fehlerursache stehen in der Seitenleiste unter „Jetzt ausführen“.
 
@@ -82,6 +82,8 @@ verwirft deren bisherige Einstellungen, erhält aber Text, Icon und Farben.
   derselbe Button keine zweite Instanz.
 - **Skriptausgabe anzeigen:** ein Skript, dessen Ausgabe auf dem Button erscheint und
   regelmäßig aktualisiert wird, siehe [unten](#skriptausgaben).
+- **Tastenkürzel ausführen:** drückt Tasten, als kämen sie von der Tastatur, siehe
+  [unten](#tastenkürzel).
 
 Skripte müssen ausführbar sein (`chmod +x skript.sh`) und in der ersten Zeile ihren
 Interpreter nennen. Unter NixOS fehlt `/bin/bash`; `#!/usr/bin/env bash` funktioniert
@@ -155,6 +157,42 @@ länger als **10 Sekunden** oder schreibt es mehr als 1 MiB, zeigt der Button �
 ein späterer Durchgang gelingt. Bei Überschreitung bricht OpenLoupe das Skript samt seinen
 Kindprozessen ab. Die Seitenleiste nennt die Ursache, bei einem Exit-Code auch den Anfang
 der Fehlerausgabe.
+
+### Tastenkürzel
+
+Ein Tastenkürzel besteht aus beliebig vielen Modifiern und höchstens einer weiteren Taste,
+etwa „Meta links + L“, „F13“ oder „Alt rechts“ allein. Es wird aus Kontrollkästchen und
+einer Tastenliste zusammengestellt, ohne es zu drücken; in der Liste lässt sich durch
+Tippen suchen. Beim Berühren wird es genau einmal gedrückt und sofort losgelassen, auch
+wenn der Finger länger aufliegt. Es wirkt auf das Programm im Vordergrund und auf globale
+Tastenkürzel, auch bei minimiertem OpenLoupe.
+
+„Jetzt ausführen“ löst erst nach einem Countdown von 3 Sekunden aus, damit man in das
+Zielprogramm wechseln kann. Eine Änderung der Aktion bricht ihn ab.
+
+Gemeint ist immer die **Position einer Taste**, nicht das Zeichen. Die Liste bezeichnet die
+Tasten wie eine US-Tastatur: Auf einer deutschen Tastatur löst der Eintrag „Z“ die Taste
+mit der Aufschrift „Y“ aus.
+
+**Umgebungen:** Tastenkürzel funktionieren unter Linux in Wayland-Sitzungen, deren Desktop
+das RemoteDesktop-Portal für Tastaturen anbietet, also KDE und GNOME. Unter Sway,
+Hyprland, X11 und derzeit auch macOS nennt die Seitenleiste die fehlende Unterstützung;
+alle anderen Aktionen funktionieren dort weiterhin.
+
+**Freigabe:** Sobald ein Button „Tastenkürzel ausführen“ erhält, fragt das System einmal,
+ob OpenLoupe Eingaben steuern darf. Administratorrechte sind nicht nötig. Die Seitenleiste
+zeigt den Stand und bietet bei fehlender Freigabe „Freigabe anfragen“ an. OpenLoupe
+bittet das System, sie über Neustarts hinweg beizubehalten, und stellt sie beim nächsten
+Start wieder her. Dafür liegt ein Token in
+`${XDG_STATE_HOME:-~/.local/state}/openloupe/keyboard-portal-token`.
+
+- Das System bindet die Freigabe an die Anwendung, als die es OpenLoupe erkennt. Das hängt
+  vom Startweg ab: Nach einem Wechsel zwischen Terminal und Starter kann der Dialog erneut
+  erscheinen.
+- KDE zeigt bei jeder wiederhergestellten Freigabe eine Benachrichtigung und währenddessen
+  ein Symbol in der Kontrollleiste. Das lässt sich in OpenLoupe nicht abschalten. Wird die
+  Steuerung dort beendet, melden Tastenkürzel einen Fehler, bis die Freigabe erneut
+  angefragt wird.
 
 ## macOS
 
@@ -261,10 +299,17 @@ und Hintergrund bleiben sichtbar. Ein anderes Icon wird nur ausdrücklich gewäh
 | `program` | `app`: Anwendungskennung oder `null`; `command`: Befehl. Höchstens eines davon ist gefüllt. |
 | `script` | `path`: absoluter Pfad oder leer; `arguments`: Argumente als Text |
 | `output` | wie `script`, zusätzlich `interval`: ganze Sekunden von 1 bis 86400 |
+| `shortcut` | `keys`: Liste der Tasten; `mode`: `once` oder `hold` |
 
 `vibration` schaltet die Vibration beim Antippen für alle Buttons. `app` enthält unter
 Linux die ID der Desktop-Datei, etwa `org.kde.kate.desktop`, unter macOS die Bundle-ID,
-etwa `com.apple.TextEdit`. Kennungen sind nicht zwischen beiden übertragbar. Weitere
+etwa `com.apple.TextEdit`. Kennungen sind nicht zwischen beiden übertragbar.
+
+`keys` enthält Tastennamen nach
+[KeyboardEvent.code](https://www.w3.org/TR/uievents-code/), etwa
+`["ControlLeft", "ShiftLeft", "KeyK"]`: jede Taste höchstens einmal und höchstens eine, die
+kein Modifier ist. Alle Namen stehen in `src/openloupe/keys.py`. `hold` ist für das Halten
+während der Berührung vorgesehen und löst bisher wie `once` einmal aus. Weitere
 Aktionstypen können hinzukommen, ohne vorhandene Belegungen zu ändern. Dateien mit
 unbekanntem Typ werden abgelehnt und nicht überschrieben.
 
@@ -313,8 +358,9 @@ Linux-Probleme mit Firmware 0.2.26 bei bestimmten Geräten; die tatsächliche
 Kompatibilität muss am NixOS-Rechner geprüft werden. Ein Firmware-Downgrade gehört
 nicht zu diesem Prototyp.
 
-GUI, JSON, Prozessstart und Gerätekommunikation sind getrennte Module. USB-Kommunikation läuft
-in einem eigenen Thread und blockiert die Oberfläche nicht. Neue Gestaltungsstände
+GUI, JSON, Prozessstart, Tastenauslösung und Gerätekommunikation sind getrennte Module.
+USB-Kommunikation und Tastenauslösung laufen in je einem eigenen Thread und blockieren die
+Oberfläche nicht. Neue Gestaltungsstände
 ersetzen ausstehende Zwischenstände; während einer Übertragung geänderte Inhalte werden danach
 übertragen. Berührungen werden dagegen einzeln weitergegeben und nach einer
 unterbrochenen Verbindung nicht nachgeholt. Der Prototyp verwendet das erste gefundene Live S.
@@ -328,7 +374,8 @@ uv run ruff check .
 ```
 
 Für GUI-Tests ohne Bildschirm: `QT_QPA_PLATFORM=offscreen uv run pytest`.
-Die Tests verwenden simulierte serielle Antworten und ändern kein echtes Gerät.
+Die Tests verwenden simulierte serielle Antworten und ändern kein echtes Gerät. Sie lösen
+auch keine echten Tasten aus und fragen keine Freigabe an.
 Hardwaretests erfordern zusätzlich eine Sichtprüfung der 15 Positionen, Farben,
 Texte, Icons, Textpositionen und Umbrüche. Die Tests für Rasterung, Kontrast,
 Overflow, Browser, gemeinsame Vorschau-/Gerätebytes und Reconnect verwenden
@@ -354,7 +401,12 @@ wird das Display schwarz, sowohl mit als auch ohne Abschlussnachricht.
 
 Am Live S (0.1.4) unter NixOS mit KDE/Wayland geprüft: Nix-Build, Verbindung, Auslösen
 beim Berühren und Halten, Aufleuchten, abschaltbare Vibration und Fehleranzeige; außerdem die vom Gerät bestätigte
-Übertragung offline ermittelter und danach laufend aktualisierter Skriptausgaben. Unter
+Übertragung offline ermittelter und danach laufend aktualisierter Skriptausgaben. Ebenso
+Tastenkürzel: Zusammenstellen und Auslösen von Meta+L, genau ein Zeichen bei langem
+Berühren, ein globales Kürzel bei minimiertem OpenLoupe und ein erneuter Programmstart ohne
+Freigabedialog. Die Meldung zur fehlenden Unterstützung wurde in einer Sway-Sitzung ohne
+Bildschirm geprüft. Offen sind Tastenkürzel unter GNOME und die Freigabe nach einem
+Neustart des Rechners. Unter
 Sway und für die Touch-Eingabe unter macOS steht der Hardwaretest aus.
 
 PySide6/Qt und die übrigen Abhängigkeiten behalten ihre jeweiligen Lizenzen.

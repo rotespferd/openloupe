@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-22
+date: 2026-12-27
 ---
 
 # ADR-0008: Typisierte Button-Aktionen in Schema-Version 3
@@ -29,14 +29,20 @@ prüfbar bleibt und neue Typen die Bedeutung vorhandener Daten nicht verändern.
 - Das Dokument enthält `version: 3`, `device`, `vibration` und genau 15 `buttons`.
   Jeder Button behält die fünf Gestaltungsfelder aus Version 2 und erhält `action`.
 - `action` enthält immer `type` und genau die Felder dieses Typs. Vorgesehen sind
-  `none`, `program`, `script` und `output`. Gestaltung und Aktion sind unabhängig;
-  ein Aktionswechsel löscht weder Text noch Icon.
+  `none`, `program`, `script` und `output`, später ergänzt um `shortcut`. Gestaltung
+  und Aktion sind unabhängig; ein Aktionswechsel löscht weder Text noch Icon.
 - Programme werden entweder über eine plattformeigene Anwendungskennung
   (Desktop-Datei-ID unter Linux, Bundle-ID unter macOS) oder als freier Befehl
   gespeichert. Aufgelöste Programmpfade werden nicht gespeichert, da sie sich bei
   Updates ändern, unter NixOS bei jedem.
 - Skripte werden als Dateipfad gespeichert, niemals als Skriptinhalt. Befehle und
   Argumente bleiben so erhalten, wie der Nutzer sie eingegeben hat.
+- Tastenkürzel (`shortcut`, ergänzt mit [Spec 003](../specs/003-tastenkuerzel-ausfuehren.md))
+  werden als **Tastenpositionen** nach `KeyboardEvent.code` gespeichert, etwa `KeyK` oder
+  `AltRight`, nicht als Zeichen. Welches Zeichen eine Taste erzeugt, hängt vom Layout ab:
+  Die rechte Alt-Taste heißt je nach Layout anders, und F13 gilt im üblichen Layout als
+  `XF86Tools`. Positionen bezeichnen auch solche Tasten eindeutig und unterscheiden linke
+  und rechte Modifier.
 - Ein **neuer Aktionstyp** kommt ohne neue Schema-Version hinzu. Versionen, die ihn
   nicht kennen, lehnen die Datei ab und überschreiben sie nicht. Eine **Änderung an
   den Feldern eines bestehenden Typs** erfordert eine neue Schema-Version mit Import.
@@ -54,13 +60,16 @@ prüfbar bleibt und neue Typen die Bedeutung vorhandener Daten nicht verändern.
   mehr lesen können; eine Rückmigration gibt es nicht.
 * Bad, because Anwendungskennungen und Pfade nicht zwischen macOS und Linux
   übertragbar sind.
+* Bad, because ein Tastenkürzel nach einem Layoutwechsel dieselbe Taste, aber womöglich ein
+  anderes Zeichen auslöst. Eine Umstellung auf Zeichen erforderte eine neue
+  Schema-Version mit Import, und Positionen ließen sich dabei nur mit Kenntnis des
+  jeweiligen Tastaturlayouts umrechnen.
 * Bad, because eine Konfigurationsdatei nun auszuführende Befehle enthält. Fremde
   Konfigurationen sind deshalb wie fremde Skripte zu behandeln.
 
 ### Confirmation
 
-`actions.py` definiert die Typen `none`, `program`, `script` und `output` samt strikter
-Feldprüfung, `config.py` Schema-Version 3 und den Import der Versionen 1 und 2.
+`actions.py` definiert alle Typen samt strikter Feldprüfung, `config.py` Schema-Version 3 und den Import der Versionen 1 und 2.
 `test_actions.py` und `test_config.py` prüfen den Roundtrip dieser Typen, die Ablehnung
 unbekannter Typen und Felder ohne Änderung der Datei sowie den Import. `test_gui.py` und
 `test_action_gui.py` prüfen, dass unverändertes Öffnen und Schließen Dateien der
@@ -73,6 +82,13 @@ vorgesehen ohne neue Schema-Version hinzu.
 ([002-04](../plans/002-button-aktionen/04-installierte-programme.md)). `test_runner.py`
 prüft, dass ein geänderter Startbefehl ohne neue Zuweisung gilt. Der Start am Gerät ist
 zusätzlich unter macOS und NixOS/Sway manuell zu prüfen.
+
+`shortcut` kam mit [003-01](../plans/003-tastenkuerzel/01-tastenkuerzel-unter-linux.md)
+ebenfalls ohne neue Schema-Version hinzu. `test_actions.py` und `test_config.py` prüfen
+Roundtrip, feste Reihenfolge und Ablehnung ungültiger Tasten. Dass Positionen wie
+vorgesehen ankommen, wurde am 2026-12-27 unter KDE/Wayland mit einem Testfenster bestätigt,
+das Keycodes anzeigt: eine einzelne Taste, Umschalt links + B, Strg + Umschalt + K, die
+rechte Alt-Taste allein und F13. GNOME und macOS sind noch nicht geprüft.
 
 ## Pros and Cons of the Options
 
@@ -95,7 +111,8 @@ zusätzlich unter macOS und NixOS/Sway manuell zu prüfen.
 
 ## More Information
 
-Der Nutzer hat ADR-0008 am 2026-12-22 ausdrücklich freigegeben. Den Stand
+Der Nutzer hat ADR-0008 am 2026-12-22 ausdrücklich freigegeben und die Speicherung von
+Tasten als Position am 2026-12-26 bestätigt. Den Stand
 der Umsetzung beschreibt der Abschnitt „Confirmation“.
 
 Der ADR ergänzt [ADR-0002](0002-local-json-offline-configuration.md) und

@@ -5,10 +5,12 @@ from datetime import datetime
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from .actions import Action, OutputAction, is_complete
+from .actions import Action, OutputAction, ShortcutAction, is_complete
 from .config import KEY_COUNT, ButtonAppearance
+from .keyboard import Keyboard
 from .runner import ActionResult, ActionRunner
 from .script_output import ScriptOutput, parse_output
+from .shortcut_trigger import ShortcutTrigger
 
 HIGHLIGHT_MS = 200
 ERROR_MS = 3000
@@ -75,9 +77,21 @@ class ActionController(QObject):
         self._runner = ActionRunner(self)
         self._runner.finished.connect(self._action_finished)
         self._refresh_timers = [self._create_refresh_timer(index) for index in range(KEY_COUNT)]
+        self._shortcuts = ShortcutTrigger(self)
+        self._shortcuts.finished.connect(self._action_finished)
+        self._shortcuts.status_changed.connect(self._set_status)
+
+    @property
+    def keyboard(self) -> Keyboard:
+        return self._shortcuts.keyboard
 
     def start(self) -> None:
-        """Run all output scripts now and from then on in their intervals."""
+        """Run all output scripts now and from then on in their intervals.
+
+        Buttons with shortcuts need keyboard access, which is obtained here and not by a touch.
+        """
+        if any(isinstance(action, ShortcutAction) for action in self.actions):
+            self.keyboard.request_access()
         for index in range(KEY_COUNT):
             self._start_refreshing(index)
 
@@ -89,12 +103,19 @@ class ActionController(QObject):
         self._highlights.begin(index)
         if self.vibration:
             self.vibration_requested.emit()
-        self.execute(index)
+        action = self.actions[index]
+        if isinstance(action, ShortcutAction):
+            self._shortcuts.touch(index, action)
+        else:
+            self.execute(index)
 
     def execute(self, index: int) -> None:
-        """Run the action unless its script is still running."""
+        """Run the action unless its script is still running; shortcuts wait for a countdown."""
         action = self.actions[index]
-        if self._runner.run(index, action):
+        if isinstance(action, ShortcutAction):
+            if is_complete(action):
+                self._shortcuts.test(index, action)
+        elif self._runner.run(index, action):
             self._set_status(index, "Läuft …")
             if isinstance(action, OutputAction):
                 self._refresh_timers[index].start(action.interval * 1000)
@@ -103,11 +124,16 @@ class ActionController(QObject):
         """Assign an action and drop the state of the previous one.
 
         Its process continues unless it is an output script. A new output script starts at once.
+        The first shortcut of a button asks for keyboard access, so that touching it does not.
         """
+        shortcut_added = isinstance(action, ShortcutAction) and not isinstance(
+            self.actions[index], ShortcutAction
+        )
         output_involved = isinstance(action, OutputAction) or isinstance(
             self.actions[index], OutputAction
         )
         self._runner.forget(index)
+        self._shortcuts.forget(index)
         self._refresh_timers[index].stop()
         self._outputs.pop(index, None)
         self.actions = self.actions[:index] + (action,) + self.actions[index + 1 :]
@@ -116,6 +142,8 @@ class ActionController(QObject):
         if output_involved:
             self.display_changed.emit(index)
         self._start_refreshing(index)
+        if shortcut_added:
+            self.keyboard.request_access()
 
     def displayed_appearance(self, index: int, appearance: ButtonAppearance) -> ButtonAppearance:
         """Return what the button shows instead of its configured appearance, if anything."""
@@ -143,8 +171,9 @@ class ActionController(QObject):
         return self._errors.is_active(index)
 
     def shutdown(self) -> None:
-        """Ignore further touches and results; only output scripts are ended."""
+        """Ignore further touches and results, end output scripts, and release all keys."""
         self._stopped = True
+        self._shortcuts.shutdown()  # First, because ending scripts may take a moment.
         for timer in self._refresh_timers:
             timer.stop()
         self._runner.shutdown()
@@ -152,7 +181,8 @@ class ActionController(QObject):
         self._errors.stop_all()
 
     def _action_finished(self, index: int, action: Action, result: ActionResult) -> None:
-        if action != self.actions[index]:
+        # Results of the keyboard thread may still be queued when the application closes.
+        if self._stopped or action != self.actions[index]:
             return
         if isinstance(action, OutputAction):
             self._output_finished(index, result)

@@ -1,7 +1,7 @@
 ---
 id: 003-01
 title: Tastenkürzel unter KDE und GNOME auslösen
-status: bereit
+status: umgesetzt
 depends_on: []                # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/003-tastenkuerzel-ausfuehren.md
