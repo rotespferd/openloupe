@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from openloupe import protocol
+from openloupe.protocol import TouchEvent
 
 
 def test_discovery_only_selects_live_s(monkeypatch):
@@ -186,6 +187,14 @@ def device(monkeypatch):
     return device
 
 
+def begin(key):
+    return TouchEvent(key, True)
+
+
+def end(key):
+    return TouchEvent(key, False)
+
+
 def poll_all(device):
     while device.port.pending:
         device.poll()
@@ -208,11 +217,11 @@ def test_holding_and_moving_is_one_touch_until_release(device):
         + touch_frame(0x4D, 69, 77, contact=0x0F)
         + touch_frame(0x4D, 150, 100, contact=0x10)
     )
-    assert poll_all(device) == [0]
+    assert poll_all(device) == [begin(0)]
     device.port.pending.extend(touch_frame(0x6D, 150, 100, contact=0x10))
-    assert poll_all(device) == []
+    assert poll_all(device) == [end(0)]
     device.port.pending.extend(touch_frame(0x4D, 150, 100))
-    assert poll_all(device) == [6]
+    assert poll_all(device) == [begin(6)]
     assert device.take_touches() == []
 
 
@@ -224,11 +233,38 @@ def test_simultaneous_fingers_are_separate_touches(device):
         + touch_frame(0x4D, 336, 37, touch=1)
         + touch_frame(0x4D, 460, 17, touch=0)
     )
-    assert poll_all(device) == [4, 3, 3]
+    assert poll_all(device) == [begin(4), begin(3), end(3), begin(3)]
+
+
+def test_key_ends_with_the_last_finger_that_was_put_down_on_it(device):
+    device.port.pending.extend(
+        touch_frame(0x4D, 20, 10, touch=0)
+        + touch_frame(0x4D, 60, 60, touch=1)
+        + touch_frame(0x4D, 150, 10, touch=2)
+        + touch_frame(0x4D, 30, 20, touch=2)  # Moves onto the key without belonging to it.
+        + touch_frame(0x6D, 20, 10, touch=0)
+    )
+    assert poll_all(device) == [begin(0), begin(0), begin(1)]
+    device.port.pending.extend(touch_frame(0x6D, 60, 60, touch=1))
+    assert poll_all(device) == [end(0)]
+    device.port.pending.extend(touch_frame(0x6D, 30, 20, touch=2))
+    assert poll_all(device) == [end(1)]
 
 
 def test_touch_starting_in_the_margin_does_not_trigger_a_key_it_moves_to(device):
-    device.port.pending.extend(touch_frame(0x4D, 5, 40) + touch_frame(0x4D, 40, 40))
+    device.port.pending.extend(
+        touch_frame(0x4D, 5, 40) + touch_frame(0x4D, 40, 40) + touch_frame(0x6D, 40, 40)
+    )
+    assert poll_all(device) == []
+
+
+def test_touch_ending_in_the_margin_ends_its_key(device):
+    device.port.pending.extend(touch_frame(0x4D, 20, 40) + touch_frame(0x6D, 5, 40))
+    assert poll_all(device) == [begin(0), end(0)]
+
+
+def test_end_without_begin_is_ignored(device):
+    device.port.pending.extend(touch_frame(0x6D, 20, 40))
     assert poll_all(device) == []
 
 
@@ -236,7 +272,7 @@ def test_touches_around_an_acknowledgement_are_kept(device):
     device.port.input_before_reply = touch_frame(0x4D, 20, 10) + touch_frame(0x6D, 20, 10)
     device.port.input_after_reply = touch_frame(0x4D, 380, 200)
     assert device.version() == "0.2.23"
-    assert device.take_touches() + poll_all(device) == [0, 14]
+    assert device.take_touches() + poll_all(device) == [begin(0), end(0), begin(14)]
 
 
 def test_short_input_packets_are_ignored(device):
@@ -245,7 +281,7 @@ def test_short_input_packets_are_ignored(device):
     )
     assert poll_all(device) == []
     device.port.pending.extend(touch_frame(0x4D, 20, 10))
-    assert poll_all(device) == [0]
+    assert poll_all(device) == [begin(0)]
 
 
 def test_vibration_sends_the_short_pattern_and_awaits_acknowledgement(device):

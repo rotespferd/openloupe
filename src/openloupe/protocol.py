@@ -7,6 +7,7 @@ dials and round buttons are ignored. No reset, LED changes or firmware writes ar
 import struct
 import threading
 import time
+from typing import NamedTuple
 
 import serial
 from serial.tools import list_ports
@@ -28,6 +29,13 @@ HANDSHAKE = (
 
 class DeviceError(OSError):
     pass
+
+
+class TouchEvent(NamedTuple):
+    """The begin or end of touching a key, always the one where the finger was put down."""
+
+    key: int
+    pressed: bool
 
 
 def discover() -> list[str]:
@@ -94,8 +102,9 @@ class LiveS:
         self.port = None
         self.transaction = 0
         self.buffer = bytearray()
-        self._active_touches: set[int] = set()
-        self._touched_keys: list[int] = []
+        # The key where each finger was put down, None in the hidden margins.
+        self._active_touches: dict[int, int | None] = {}
+        self._touch_events: list[TouchEvent] = []
 
     def connect(self) -> None:
         try:
@@ -171,12 +180,15 @@ class LiveS:
         # while a finger rests on the display. Simultaneous fingers differ in byte 0.
         touch, x, y = struct.unpack(">BHH", data[:5])
         if event == TOUCH_END:
-            self._active_touches.discard(touch)
+            key = self._active_touches.pop(touch, None)
+            # Another finger may still rest on the same key.
+            if key is not None and key not in self._active_touches.values():
+                self._touch_events.append(TouchEvent(key, False))
         elif touch not in self._active_touches:
             # The device repeats this event while the finger moves, also onto other keys.
-            self._active_touches.add(touch)
-            if (key := key_at(x, y)) is not None:
-                self._touched_keys.append(key)
+            key = self._active_touches[touch] = key_at(x, y)
+            if key is not None:
+                self._touch_events.append(TouchEvent(key, True))
 
     def poll(self) -> None:
         """Read input once, waiting at most the serial timeout."""
@@ -185,10 +197,13 @@ class LiveS:
         self._receive()
         self._process_messages()
 
-    def take_touches(self) -> list[int]:
-        """Return each key touched since the last call, once per touch and in order."""
-        touches, self._touched_keys = self._touched_keys, []
-        return touches
+    def take_touches(self) -> list[TouchEvent]:
+        """Return what happened since the last call, in order.
+
+        Every finger reports its begin; the end is reported once the last one leaves the key.
+        """
+        events, self._touch_events = self._touch_events, []
+        return events
 
     def command(self, command: int, data: bytes = b"") -> bytes:
         if self.port is None:

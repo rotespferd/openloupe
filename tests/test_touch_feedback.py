@@ -14,6 +14,7 @@ from openloupe.config import (
     load_config,
 )
 from openloupe.gui import MainWindow
+from openloupe.protocol import TouchEvent
 from openloupe.rendering import render_button
 
 APPEARANCE = ButtonAppearance(background="#C0E0FF", text="Start", icon="phosphor:house")
@@ -135,7 +136,10 @@ def test_touches_from_the_device_thread_run_each_action_once(
         def poll(self):
             if not connected.is_set():
                 connected.set()
-                self.touches += [0, 0, 4]  # The script of button 0 is still running.
+                # The script of button 0 is still running at its second touch.
+                self.touches += [
+                    TouchEvent(key, pressed) for key in (0, 0, 4) for pressed in (True, False)
+                ]
             threading.Event().wait(0.01)
 
         def vibrate(self):
