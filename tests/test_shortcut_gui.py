@@ -4,12 +4,13 @@ from dataclasses import replace
 
 import pytest
 from fake_device import FakeDevice
-from PySide6.QtCore import QPoint, QPointF, Qt
+from key_events import UNKNOWN_SCAN_CODE, press, send_key
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QScrollArea
 
-from openloupe import protocol, shortcut_trigger
+from openloupe import action_editor, protocol, shortcut_trigger
 from openloupe.actions import NoAction, ShortcutAction
 from openloupe.config import DEFAULT_CONFIGURATION, load_config, save_config
 from openloupe.gui import MainWindow
@@ -231,3 +232,81 @@ def test_opening_and_closing_requests_access_only_with_shortcuts_and_never_write
         window.close()
         assert path.read_bytes() == original
     app.processEvents()
+
+
+def test_recorded_shortcut_is_shown_and_stored(window, fields):
+    fields.mode_selector.setCurrentIndex(1)
+    fields.recorder.click()
+    press(fields.recorder, "ControlLeft")
+    assert fields.shortcut.text() == "Strg links + …"
+    press(fields.recorder, "ShiftLeft")
+    press(fields.recorder, "KeyK")
+    assert window.actions[0] == ShortcutAction(("ControlLeft", "ShiftLeft", "KeyK"), "hold")
+    assert fields.shortcut.text() == "Strg links + Umschalt links + K"
+    checked = [name for name, checkbox in fields.modifiers.items() if checkbox.isChecked()]
+    assert checked == ["ControlLeft", "ShiftLeft"]
+    assert fields.key.currentData() == "KeyK"
+
+
+def test_cancelled_recording_keeps_the_shortcut(window, fields):
+    choose_key(fields, "KeyL")
+    fields.recorder.click()
+    press(fields.recorder, "ControlLeft")
+    fields.recorder.click()
+    assert fields.shortcut.text() == "L"
+    assert window.actions[0] == ShortcutAction(("KeyL",))
+
+
+def test_selecting_another_button_cancels_the_recording(window, fields):
+    window.set_action(1, ShortcutAction(("KeyB",)))
+    fields.recorder.click()
+    window.select_key(1)
+    assert not fields.recorder.recording
+    assert window.actions[1] == ShortcutAction(("KeyB",))
+
+
+def test_unsupported_key_is_named_until_another_is_pressed(window, fields):
+    fields.recorder.click()
+    send_key(fields.recorder, QEvent.Type.KeyPress, UNKNOWN_SCAN_CODE)
+    assert fields.recording_error.text() == "Diese Taste wird nicht unterstützt."
+    assert not fields.recording_error.isHidden()
+    press(fields.recorder, "KeyA")
+    assert fields.recording_error.isHidden()
+
+
+def test_keys_are_named_by_the_layout(window, monkeypatch):
+    layout = {"KeyY": "Z", "KeyZ": "Y", "Semicolon": "Ö"}
+    monkeypatch.setattr(action_editor, "layout_labels", lambda: layout)
+    window.set_action(0, ShortcutAction(("KeyZ",)))
+    fields = window.action_editor.shortcut_fields
+    assert fields.shortcut.text() == "Y"
+    assert fields.key.currentText() == "Y"
+    assert fields.layout_hint.isHidden()
+    letters = [fields.key.itemText(index) for index in range(2, 28)]
+    assert letters == sorted(letters)
+    fields.key.setEditText("ö")
+    window.action_editor.commit()
+    assert window.actions[0] == ShortcutAction(("Semicolon",))
+
+
+def test_us_labels_are_explained_if_the_layout_is_unknown(window, fields):
+    assert not fields.layout_hint.isHidden()
+
+
+def test_key_that_shares_its_label_stays_selected(window, monkeypatch):
+    monkeypatch.setattr(action_editor, "layout_labels", lambda: {"IntlBackslash": "\\"})
+    window.set_action(0, ShortcutAction(("IntlBackslash",)))
+    window.action_editor.commit()
+    assert window.actions[0] == ShortcutAction(("IntlBackslash",))
+
+
+def test_layout_is_read_when_the_fields_appear(window, monkeypatch):
+    reads = []
+    monkeypatch.setattr(action_editor, "layout_labels", lambda: reads.append(1) or {})
+    window.set_action(0, ShortcutAction())
+    window.set_action(0, ShortcutAction(("KeyA",)))
+    window.select_key(0)
+    assert len(reads) == 1
+    window.set_action(0, NoAction())
+    window.set_action(0, ShortcutAction())
+    assert len(reads) == 2
