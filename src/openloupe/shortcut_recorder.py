@@ -10,9 +10,7 @@ IDLE_LABEL = "Tastenkürzel aufnehmen"
 RECORDING_LABEL = "Tastenkürzel drücken …"
 UNSUPPORTED_KEY_MESSAGE = "Diese Taste wird nicht unterstützt."
 
-# Wayland and X11 clients see evdev codes shifted by this amount.
-_XKB_OFFSET = 8
-_KEYS_BY_SCAN_CODE = {key.linux_code + _XKB_OFFSET: key.name for key in KEYS.values()}
+_KEYS_BY_SCAN_CODE = {key.xkb_code: key.name for key in KEYS.values()}
 _KEY_EVENTS = (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress, QEvent.Type.KeyRelease)
 
 

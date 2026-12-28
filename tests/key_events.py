@@ -18,8 +18,8 @@ def send_key(widget, event_type, scan_code, qt_key=Qt.Key.Key_unknown, repeat=Fa
 
 
 def press(widget, name, **options):
-    send_key(widget, QEvent.Type.KeyPress, KEYS[name].linux_code + 8, **options)
+    send_key(widget, QEvent.Type.KeyPress, KEYS[name].xkb_code, **options)
 
 
 def release(widget, name, **options):
-    send_key(widget, QEvent.Type.KeyRelease, KEYS[name].linux_code + 8, **options)
+    send_key(widget, QEvent.Type.KeyRelease, KEYS[name].xkb_code, **options)

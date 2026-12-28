@@ -15,8 +15,14 @@ class Key:
     label: str
     group: str
 
+    @property
+    def xkb_code(self) -> int:
+        """The number under which Wayland and X11 clients see the key."""
+        return self.linux_code + 8
+
 
 _MODIFIER_GROUP = "Modifier"
+_LAYOUT_GROUPS = ("Buchstaben", "Ziffern", "Satzzeichen")
 
 # The order within the table is the order in which a shortcut is stored and pressed.
 _GROUPS: dict[str, tuple[tuple[str, int, str], ...]] = {
@@ -171,6 +177,10 @@ KEYS: dict[str, Key] = {
 }
 MODIFIERS: tuple[str, ...] = tuple(
     key.name for key in KEYS.values() if key.group == _MODIFIER_GROUP
+)
+# Keys whose labels depend on the keyboard layout.
+LAYOUT_KEYS: tuple[str, ...] = tuple(
+    key.name for key in KEYS.values() if key.group in _LAYOUT_GROUPS
 )
 _ORDER = {name: position for position, name in enumerate(KEYS)}
 
