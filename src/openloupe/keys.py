@@ -1,10 +1,11 @@
 """All assignable keys.
 
 Names follow KeyboardEvent.code (https://www.w3.org/TR/uievents-code/) and describe the
-position on the keyboard, not the character. Labels show what a US keyboard has there.
+position on the keyboard, not the character. Labels show what a US keyboard has there
+unless the labels of the user's layout are given.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 
@@ -15,8 +16,14 @@ class Key:
     label: str
     group: str
 
+    @property
+    def xkb_code(self) -> int:
+        """The number under which Wayland and X11 clients see the key."""
+        return self.linux_code + 8
+
 
 _MODIFIER_GROUP = "Modifier"
+_LAYOUT_GROUPS = ("Buchstaben", "Ziffern", "Satzzeichen")
 
 # The order within the table is the order in which a shortcut is stored and pressed.
 _GROUPS: dict[str, tuple[tuple[str, int, str], ...]] = {
@@ -172,6 +179,10 @@ KEYS: dict[str, Key] = {
 MODIFIERS: tuple[str, ...] = tuple(
     key.name for key in KEYS.values() if key.group == _MODIFIER_GROUP
 )
+# Keys whose labels depend on the keyboard layout.
+LAYOUT_KEYS: tuple[str, ...] = tuple(
+    key.name for key in KEYS.values() if key.group in _LAYOUT_GROUPS
+)
 _ORDER = {name: position for position, name in enumerate(KEYS)}
 
 
@@ -180,9 +191,10 @@ def in_table_order(names: Iterable[str]) -> tuple[str, ...]:
     return tuple(sorted(names, key=_ORDER.__getitem__))
 
 
-def key_label(name: str) -> str:
-    return KEYS[name].label
+def key_label(name: str, layout: Mapping[str, str]) -> str:
+    """Name a key; layout maps key names to their labels on the user's keyboard."""
+    return layout.get(name, KEYS[name].label)
 
 
-def shortcut_label(names: Iterable[str]) -> str:
-    return " + ".join(key_label(name) for name in names)
+def shortcut_label(names: Iterable[str], layout: Mapping[str, str]) -> str:
+    return " + ".join(key_label(name, layout) for name in names)

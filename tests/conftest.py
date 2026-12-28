@@ -36,6 +36,12 @@ def keyboard_backend(monkeypatch):
     return backend
 
 
+@pytest.fixture(autouse=True)
+def unknown_layout(monkeypatch):
+    """Labels must not depend on the keyboard layout of whoever runs the tests."""
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+
+
 @pytest.fixture
 def window(app, tmp_path, monkeypatch):
     # Every test is offline; tests must never discover or write to real hardware.

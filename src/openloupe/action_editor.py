@@ -32,6 +32,7 @@ from .actions import (
 from .app_picker import ApplicationPickerDialog
 from .applications import find_application, installed_applications
 from .errors import ConfigError
+from .keyboard_layout import layout_labels
 from .shortcut_editor import ShortcutFields
 
 INCOMPLETE_HINTS = {
@@ -128,6 +129,9 @@ class ButtonActionEditor(QWidget):
 
     def show_button(self, index: int, action: Action, status: str):
         self.reject_picker()
+        if isinstance(action, ShortcutAction) and not isinstance(self.action, ShortcutAction):
+            # Reading the layout each time the fields appear is enough to follow its changes.
+            self.shortcut_fields.show_layout(layout_labels())
         self.index = index
         self.action = action
         with QSignalBlocker(self.type):

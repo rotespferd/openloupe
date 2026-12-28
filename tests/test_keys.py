@@ -24,6 +24,13 @@ def test_all_function_keys_are_assignable():
 
 
 def test_labels_name_the_side_of_modifiers():
-    assert key_label("AltRight") == "Alt rechts"
-    assert shortcut_label(("ControlLeft", "KeyK")) == "Strg links + K"
-    assert shortcut_label(()) == ""
+    assert key_label("AltRight", {}) == "Alt rechts"
+    assert shortcut_label(("ControlLeft", "KeyK"), {}) == "Strg links + K"
+    assert shortcut_label((), {}) == ""
+
+
+def test_labels_of_the_layout_replace_those_of_a_us_keyboard():
+    layout = {"KeyZ": "Y"}
+    assert key_label("KeyZ", layout) == "Y"
+    assert shortcut_label(("ControlLeft", "KeyZ"), layout) == "Strg links + Y"
+    assert key_label("KeyA", layout) == "A"

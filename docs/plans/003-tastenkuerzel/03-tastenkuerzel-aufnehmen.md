@@ -1,7 +1,7 @@
 ---
 id: 003-03
 title: Tastenkürzel aufnehmen und passend zum Layout anzeigen
-status: bereit
+status: umgesetzt
 depends_on: [003-01]          # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/003-tastenkuerzel-ausfuehren.md
