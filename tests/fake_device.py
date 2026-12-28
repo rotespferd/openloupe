@@ -2,7 +2,10 @@
 
 
 class FakeDevice:
-    """A Live S without input; tests override what they observe."""
+    """A Live S without input; tests override what they observe.
+
+    Tests add a protocol.TouchEvent to touches for every begin and end they need.
+    """
 
     def __init__(self, path, stop):
         self.touches = []

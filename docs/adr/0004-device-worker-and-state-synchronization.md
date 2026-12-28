@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-23
+date: 2026-12-27
 ---
 
 # ADR-0004: Ein Geräte-Thread mit Bestätigungen und aktuellen Farbständen
@@ -46,6 +46,12 @@ Berührung ihre Aktion genau einmal auslöst. Nach einem Verbindungsverlust werd
 Berührungen nicht nachgeholt. Vibrationswünsche dürfen dagegen zusammenfallen, da sie
 nur eine Rückmeldung sind.
 
+Seit [Spec 003](../specs/003-tastenkuerzel-ausfuehren.md) meldet der Worker auch das
+**Ende einer Berührung** einzeln. Beginn und Ende laufen als eine geordnete Ereignisfolge
+durch denselben Weg, damit ein kurzes Antippen nie als Ende vor Beginn ankommt. Das Ende
+gehört zu der Fläche, auf der die Berührung begann. Endet die Verbindung, meldet der Worker
+ersatzweise das Ende aller noch andauernden Berührungen, damit keine Taste gedrückt bleibt.
+
 ### Consequences
 
 * Good, because Gerätewartezeiten die GUI-Ereignisverarbeitung nicht belegen.
@@ -64,9 +70,11 @@ nur eine Rückmeldung sind.
 [gui.py](../../src/openloupe/gui.py) und [protocol.py](../../src/openloupe/protocol.py).
 [test_device.py](../../tests/test_device.py) prüft Änderungen während einer Übertragung
 und vollständiges Senden nach erneutem Verbindungsaufbau sowie einzeln gemeldete
-Berührungen im Leerlauf und während einer Übertragung.
+Berührungen im Leerlauf und während einer Übertragung und deren ersatzweise gemeldetes Ende
+bei Lese- und Schreibfehlern sowie beim Stoppen.
 [test_gui.py](../../tests/test_gui.py) prüft das Verwerfen veralteter Revisionsbestätigungen.
-[test_protocol.py](../../tests/test_protocol.py) prüft Antwortzuordnung und Timeouts.
+[test_protocol.py](../../tests/test_protocol.py) prüft Antwortzuordnung, Timeouts und
+die Reihenfolge von Beginn und Ende einer Berührung.
 
 Die Worker-Tests rufen `run()` direkt auf und prüfen die Zustandslogik deterministisch;
 sie belegen keine vollständige Abdeckung echter Thread-Rennen. Die stabile Anzeige

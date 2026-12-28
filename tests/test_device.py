@@ -5,6 +5,7 @@ from openloupe import protocol
 from openloupe.config import ButtonAppearance
 from openloupe.device import DeviceWorker
 from openloupe.icons import IconCatalog
+from openloupe.protocol import TouchEvent
 from openloupe.rendering import render_button
 
 
@@ -137,22 +138,74 @@ def test_worker_rejects_mutable_tiles_without_changing_revision(app):
 TILES = (bytes(16200),) * 15
 
 
+def record_touches(worker):
+    events = []
+    worker.touched.connect(lambda key: events.append(TouchEvent(key, True)))
+    worker.released.connect(lambda key: events.append(TouchEvent(key, False)))
+    return events
+
+
 def test_quick_touches_are_reported_individually_while_idle_and_during_upload(connect_to, app):
     worker = DeviceWorker(TILES)
-    touches = []
-    worker.touched.connect(touches.append)
+    touches = record_touches(worker)
+    tap_3 = [TouchEvent(3, True), TouchEvent(3, False)]
+    tap_7 = [TouchEvent(7, True), TouchEvent(7, False)]
 
     class Device(FakeDevice):
         def draw(self, tiles, previous):
-            self.touches += [3, 3]
+            self.touches += tap_3 * 2
 
         def poll(self):
-            self.touches += [7, 7]
+            self.touches += tap_7 * 2
             worker.stop()
 
     connect_to(Device)
     worker.run()
-    assert touches == [3, 3, 7, 7]
+    assert touches == tap_3 * 2 + tap_7 * 2
+
+
+@pytest.mark.parametrize("interruption", ["read error", "write error", "stop"])
+def test_end_of_the_connection_releases_each_touched_key_once(
+    connect_to, app, monkeypatch, interruption
+):
+    worker = DeviceWorker(TILES)
+    touches = record_touches(worker)
+    connections = []
+
+    class Device(FakeDevice):
+        def connect(self):
+            connections.append(True)
+            if len(connections) == 2:
+                worker.stop()
+
+        def draw(self, tiles, previous):
+            if interruption == "write error" and previous is not None:
+                raise protocol.DeviceError("unplugged")
+
+        def poll(self):
+            if not touches:
+                self.touches += [
+                    TouchEvent(9, True),
+                    TouchEvent(3, True),
+                    TouchEvent(3, True),
+                    TouchEvent(5, True),
+                    TouchEvent(5, False),
+                ]
+            elif interruption == "read error":
+                raise protocol.DeviceError("unplugged")
+            elif interruption == "write error":
+                worker.set_tiles(TILES, 1)
+            else:
+                worker.stop()
+
+        def close(self):
+            touches.append("closed")
+
+    connect_to(Device)
+    monkeypatch.setattr(worker, "_pause", lambda seconds: None)
+    worker.run()
+    assert touches[5:8] == [TouchEvent(3, False), TouchEvent(9, False), "closed"]
+    assert touches[8:] == ([] if interruption == "stop" else ["closed"])
 
 
 def test_pending_vibration_requests_result_in_one_vibration(connect_to, app):

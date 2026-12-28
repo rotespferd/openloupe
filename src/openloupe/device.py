@@ -1,6 +1,7 @@
 """One background owner for the serial connection.
 
-Pixel updates are coalesced to the latest state; touches are reported one by one.
+Pixel updates are coalesced to the latest state; touches are reported one by one,
+each with its begin and its end.
 """
 
 import threading
@@ -16,6 +17,8 @@ class DeviceWorker(QThread):
     synchronized = Signal(int)
     # Queued to the GUI thread once per touch; Qt never merges queued signals.
     touched = Signal(int)
+    # Follows every touch once no finger is left on the key or the connection has ended.
+    released = Signal(int)
 
     def __init__(self, tiles: tuple[bytes, ...], parent=None):
         super().__init__(parent)
@@ -24,6 +27,7 @@ class DeviceWorker(QThread):
         self._tiles = protocol.validate_tiles(tiles)
         self._revision = 0
         self._vibration_requested = False
+        self._touched_keys: set[int] = set()
 
     def set_tiles(self, tiles: tuple[bytes, ...], revision: int) -> None:
         with self._lock:
@@ -44,8 +48,19 @@ class DeviceWorker(QThread):
         self._stop.set()
 
     def _report_touches(self, device: protocol.LiveS) -> None:
-        for index in device.take_touches():
-            self.touched.emit(index)
+        for key, pressed in device.take_touches():
+            if pressed:
+                self._touched_keys.add(key)
+                self.touched.emit(key)
+            else:
+                self._touched_keys.discard(key)
+                self.released.emit(key)
+
+    def _release_touched_keys(self) -> None:
+        """Stand in for the device, which can no longer report the end of these touches."""
+        for key in sorted(self._touched_keys):
+            self.released.emit(key)
+        self._touched_keys.clear()
 
     def _pause(self, seconds: float) -> None:
         # Offline edits need not trigger another immediate discovery attempt.
@@ -92,6 +107,7 @@ class DeviceWorker(QThread):
                 if not self._stop.is_set():
                     self.status_changed.emit(f"Verbindungsfehler · {error}")
             finally:
+                self._release_touched_keys()  # First, because closing may take a moment.
                 if device is not None:
                     device.close()
             if not self._stop.is_set():
