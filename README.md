@@ -161,9 +161,17 @@ der Fehlerausgabe.
 ### Tastenkürzel
 
 Ein Tastenkürzel besteht aus beliebig vielen Modifiern und höchstens einer weiteren Taste,
-etwa „Meta links + L“, „F13“ oder „Alt rechts“ allein. Es wird aus Kontrollkästchen und
-einer Tastenliste zusammengestellt, ohne es zu drücken; in der Liste lässt sich durch
-Tippen suchen. Es wirkt auf das Programm im Vordergrund und auf globale Tastenkürzel, auch
+etwa „Meta links + L“, „F13“ oder „Alt rechts“ allein. Es lässt sich auf zwei Wegen festlegen:
+
+- **Aufnehmen:** „Tastenkürzel aufnehmen“ anklicken und das Kürzel drücken. Eine Taste
+  schließt die Aufnahme mit den gehaltenen Modifiern ab; Modifier allein werden beim
+  Loslassen übernommen. Ein erneuter Klick oder ein Wechsel in ein anderes Feld bricht ab
+  und behält das bisherige Kürzel. Unter macOS ist die Aufnahme noch nicht möglich.
+- **Zusammenstellen:** Modifier ankreuzen und die Taste aus der Liste wählen; durch Tippen
+  lässt sich darin suchen. Das geht auch mit Kürzeln, die der Desktop abfängt, bevor sie
+  OpenLoupe erreichen, und mit Tasten, die auf der eigenen Tastatur fehlen.
+
+Es wirkt auf das Programm im Vordergrund und auf globale Tastenkürzel, auch
 bei minimiertem OpenLoupe. Die **Auslöseart** bestimmt, wie lange es gedrückt wird:
 
 - **Einmal** (Vorgabe): Beim Berühren wird es genau einmal gedrückt und sofort
@@ -181,9 +189,13 @@ eine Taste gedrückt bleiben.
 Zielprogramm wechseln kann, und hält das Kürzel bei „Halten“ 1 Sekunde lang. Eine Änderung
 der Aktion bricht beides ab.
 
-Gemeint ist immer die **Position einer Taste**, nicht das Zeichen. Die Liste bezeichnet die
-Tasten wie eine US-Tastatur: Auf einer deutschen Tastatur löst der Eintrag „Z“ die Taste
-mit der Aufschrift „Y“ aus.
+Gemeint ist immer die **Position einer Taste**, nicht das Zeichen. Bezeichnet wird sie unter
+Wayland nach dem eingestellten Tastaturlayout, also danach, was sie ohne Modifier erzeugt.
+Tottasten erscheinen als ihr Akzent. Sind mehrere Layouts eingerichtet, zählt das erste.
+Ein geändertes Layout wird übernommen, sobald die Einstellungen für Tastenkürzel erneut
+erscheinen, etwa nach einem Wechsel der Aktion. Lässt sich das Layout nicht lesen, gelten
+die Bezeichnungen einer US-Tastatur, und die Seitenleiste weist darauf hin: Auf einer
+deutschen Tastatur steht dann „Z“ für die Taste mit der Aufschrift „Y“.
 
 **Umgebungen:** Tastenkürzel funktionieren unter Linux in Wayland-Sitzungen, deren Desktop
 das RemoteDesktop-Portal für Tastaturen anbietet, also KDE und GNOME. Unter Sway,
@@ -417,7 +429,8 @@ beim Berühren und Halten, Aufleuchten, abschaltbare Vibration und Fehleranzeige
 Tastenkürzel: Zusammenstellen und Auslösen von Meta+L, genau ein Zeichen bei langem
 Berühren, ein globales Kürzel bei minimiertem OpenLoupe und ein erneuter Programmstart ohne
 Freigabedialog. Das Halten von Tastenkürzeln samt Loslassen hat der Benutzer dort ebenfalls
-bestätigt. Die Meldung zur fehlenden Unterstützung wurde in einer Sway-Sitzung ohne
+bestätigt. Die Bezeichnungen nach deutschem und US-Layout wurden mit KWin 6.8.4 in einer
+Sitzung ohne Bildschirm geprüft; das Aufnehmen mit echter Tastatur steht noch aus. Die Meldung zur fehlenden Unterstützung wurde in einer Sway-Sitzung ohne
 Bildschirm geprüft. Offen sind Tastenkürzel unter GNOME und die Freigabe nach einem
 Neustart des Rechners. Unter
 Sway und für die Touch-Eingabe unter macOS steht der Hardwaretest aus.
