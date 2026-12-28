@@ -416,8 +416,9 @@ beim Berühren und Halten, Aufleuchten, abschaltbare Vibration und Fehleranzeige
 Übertragung offline ermittelter und danach laufend aktualisierter Skriptausgaben. Ebenso
 Tastenkürzel: Zusammenstellen und Auslösen von Meta+L, genau ein Zeichen bei langem
 Berühren, ein globales Kürzel bei minimiertem OpenLoupe und ein erneuter Programmstart ohne
-Freigabedialog. Die Meldung zur fehlenden Unterstützung wurde in einer Sway-Sitzung ohne
-Bildschirm geprüft. Offen sind das Halten von Tastenkürzeln, Tastenkürzel unter GNOME und die Freigabe nach einem
+Freigabedialog. Das Halten von Tastenkürzeln samt Loslassen hat der Benutzer dort ebenfalls
+bestätigt. Die Meldung zur fehlenden Unterstützung wurde in einer Sway-Sitzung ohne
+Bildschirm geprüft. Offen sind Tastenkürzel unter GNOME und die Freigabe nach einem
 Neustart des Rechners. Unter
 Sway und für die Touch-Eingabe unter macOS steht der Hardwaretest aus.
 
