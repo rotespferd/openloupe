@@ -430,7 +430,8 @@ Tastenkürzel: Zusammenstellen und Auslösen von Meta+L, genau ein Zeichen bei l
 Berühren, ein globales Kürzel bei minimiertem OpenLoupe und ein erneuter Programmstart ohne
 Freigabedialog. Das Halten von Tastenkürzeln samt Loslassen hat der Benutzer dort ebenfalls
 bestätigt. Die Bezeichnungen nach deutschem und US-Layout wurden mit KWin 6.8.4 in einer
-Sitzung ohne Bildschirm geprüft; das Aufnehmen mit echter Tastatur steht noch aus. Die Meldung zur fehlenden Unterstützung wurde in einer Sway-Sitzung ohne
+Sitzung ohne Bildschirm geprüft; das Aufnehmen mit echter
+Tastatur unter KDE hat der Benutzer bestätigt. Die Meldung zur fehlenden Unterstützung wurde in einer Sway-Sitzung ohne
 Bildschirm geprüft. Offen sind Tastenkürzel unter GNOME und die Freigabe nach einem
 Neustart des Rechners. Unter
 Sway und für die Touch-Eingabe unter macOS steht der Hardwaretest aus.
