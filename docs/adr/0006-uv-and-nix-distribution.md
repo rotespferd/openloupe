@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-16
+date: 2026-12-29
 ---
 
 # ADR-0006: Python-Paket mit uv sowie Nix-Flake für NixOS/Sway
@@ -32,6 +32,11 @@ und ein NixOS-Modul mit einer auf das Live S beschränkten udev-Regel.
 Die Python- und Qt-Abhängigkeiten des Nix-Pakets stammen aus Nixpkgs; Nix wertet
 hierfür nicht die `uv.lock` aus.
 
+Seit dem 2026-12-29 baut eine GitHub Action aus demselben Paket zusätzlich eigenständige
+Dateien mit PyInstaller: eine Linux-Executable und eine macOS-App je Architektur. Sie nutzen
+die `uv.lock` und ergänzen die beiden Installationswege; unter NixOS bleibt die Flake der
+vorgesehene Weg. Signierung, Notarisierung und ein Release-Verfahren sind weiterhin offen.
+
 Der Gerätezugriff wird über udev und die Benutzergruppe `dialout` eingerichtet.
 Die Desktop-Anwendung soll mit normalen Benutzerrechten laufen; sie ändert die
 Systemkonfiguration nicht selbst.
@@ -59,6 +64,12 @@ Auf dem verfügbaren Mac ist Nix nicht installiert. Deshalb stehen `nix flake ch
 USB-Hardwaretest unter NixOS noch aus. Nach dem ersten erfolgreichen Auflösen
 soll die erzeugte `flake.lock` geprüft und eingecheckt werden. Die Definition von
 vier Systemarchitekturen in der Flake ist kein Nachweis getesteter Unterstützung.
+
+Der eigenständige Linux-Build wurde am 2026-12-29 lokal in Containern erstellt und ohne
+installiertes Python oder Qt unter Debian 13 und Fedora 43 mit X11 und Wayland gestartet.
+Für die macOS-Builds ist nur ein Starttest im [Workflow](../../.github/workflows/build.yml)
+vorgesehen, dessen erster Lauf noch aussteht. Gerätezugriff und Bedienung der eigenständigen
+Dateien sind noch manuell zu prüfen.
 
 ## Pros and Cons of the Options
 
