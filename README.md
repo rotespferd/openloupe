@@ -217,6 +217,33 @@ Start wieder her. Dafür liegt ein Token in
   Steuerung dort beendet, melden Tastenkürzel einen Fehler, bis die Freigabe erneut
   angefragt wird.
 
+## Fertige Builds
+
+Die GitHub Action [Standalone-Builds](.github/workflows/build.yml) baut bei jedem Push auf
+`main`, bei Tags `v*`, bei Pull Requests und auf Knopfdruck. Die Ergebnisse liegen im
+jeweiligen Lauf unter „Artifacts“; der Download erfordert eine Anmeldung bei GitHub. Python,
+Qt und alle Bibliotheken der Anwendung sind enthalten.
+
+- **Linux (x86_64):** `openloupe-linux-x86_64.tar.gz` entpacken und `./openloupe` starten.
+  Vorausgesetzt werden glibc ≥ 2.35 (etwa ab Ubuntu 22.04 oder Debian 12) und ein
+  Desktop-System mit OpenGL-/EGL-Bibliotheken, die zum Grafiktreiber gehören und deshalb
+  nicht enthalten sind. Der Zugriff auf das Gerät benötigt die [udev-Regel](#nixos-mit-flakes-und-sway)
+  oder die Gruppe, der die serielle Schnittstelle gehört, meist `dialout`. Unter NixOS läuft
+  die Datei nicht ohne Weiteres; dort `nix run .` verwenden.
+- **macOS ab 14:** `OpenLoupe-macos-arm64.zip` für Apple Silicon oder
+  `OpenLoupe-macos-x86_64.zip` für Intel entpacken und `OpenLoupe.app` nach „Programme“
+  verschieben. Die App ist nicht von Apple notarisiert. macOS blockiert deshalb den ersten
+  Start, bis er unter „Systemeinstellungen → Datenschutz & Sicherheit“ mit „Dennoch öffnen“
+  erlaubt wird.
+
+GitHub verpackt jedes Artefakt zusätzlich in eine ZIP-Datei. Lokal entsteht derselbe Build
+für das eigene System, außer unter NixOS, mit:
+
+```sh
+uv sync --locked --no-editable --group bundle
+uv run --no-sync pyinstaller packaging/openloupe.spec
+```
+
 ## macOS
 
 Python ≥ 3.11 und [uv](https://docs.astral.sh/uv/) installieren, dann:

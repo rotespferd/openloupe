@@ -43,7 +43,8 @@ archives; application startup and package builds never download icon resources.
 # jeepney
 
 OpenLoupe uses [jeepney](https://gitlab.com/takluyver/jeepney) under Linux to talk to
-the desktop over D-Bus. It is installed as a separate package and not bundled.
+the desktop over D-Bus. The Python package installs it separately; the standalone Linux
+build bundles it.
 
 The MIT License (MIT)
 
@@ -66,3 +67,17 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+# Standalone builds
+
+The Linux executable and the macOS app additionally bundle:
+
+- [Qt and PySide6](https://doc.qt.io/qtforpython-6/licenses.html) — LGPL-3.0, unmodified,
+  from the wheels on PyPI. `packaging/openloupe.spec` allows rebuilding with other versions.
+- [Python](https://docs.python.org/3/license.html) — PSF License.
+- [pySerial](https://github.com/pyserial/pyserial) — BSD-3-Clause.
+- [platformdirs](https://github.com/tox-dev/platformdirs) — MIT.
+- The [PyInstaller](https://pyinstaller.org/en/stable/license.html) bootloader — GPL-2.0 with
+  an exception that permits distributing bundled applications under any license.
+- On Linux, system libraries of Ubuntu 22.04 that Qt and Python depend on, under their
+  respective licenses.

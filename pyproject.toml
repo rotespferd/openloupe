@@ -21,6 +21,7 @@ openloupe = "openloupe.app:main"
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.11"]
+bundle = ["pyinstaller>=6.22,<7"]
 
 [tool.ruff]
 target-version = "py311"

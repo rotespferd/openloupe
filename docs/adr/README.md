@@ -49,8 +49,8 @@ Die Abwägung und Erstellung unterstützt der lokale Skill
   vereinbarten ersten Prototyps; ihre Architektur wurde noch nicht entschieden.
 - Mehrgeräteverwaltung und zusätzliche Loupedeck-Modelle: aktuell wird das erste
   gefundene Live S verwendet. Daraus wird keine dauerhafte Erweiterungsarchitektur abgeleitet.
-- Release-Installer, Signierung, automatische Updates und CI: noch nicht umgesetzt
-  oder vereinbart.
+- Release-Installer, Signierung und automatische Updates: noch nicht umgesetzt oder
+  vereinbart. Die eigenständigen CI-Builds beschreibt ADR-0006.
 - MIT-Lizenz: in [LICENSE](../../LICENSE) festgelegt; für diese erste Sammlung genügt
   die bestehende Lizenzdokumentation einschließlich der [Fremdhinweise](../../THIRD_PARTY_NOTICES.md).
 
