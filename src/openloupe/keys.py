@@ -216,5 +216,13 @@ def key_label(name: str, layout: Mapping[str, str]) -> str:
     return layout.get(name, KEYS[name].label)
 
 
+def label_from_text(text: str) -> str:
+    """Label a key by the text it produces; empty if that is invisible."""
+    if not text.isprintable() or text.isspace():
+        return ""
+    # "ß" has no single capital letter in Python and is labelled as is.
+    return text.upper() if len(text.upper()) == len(text) else text
+
+
 def shortcut_label(names: Iterable[str], layout: Mapping[str, str]) -> str:
     return " + ".join(key_label(name, layout) for name in names)

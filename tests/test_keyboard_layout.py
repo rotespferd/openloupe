@@ -6,7 +6,7 @@ import tempfile
 
 import pytest
 
-from openloupe import keyboard_layout, wayland_keymap
+from openloupe import keyboard_layout, keyboard_layout_macos, wayland_keymap
 from openloupe.keyboard_layout import keymap_labels, layout_labels
 from openloupe.wayland_keymap import KeymapError, compositor_keymap, read_keymap
 
@@ -175,11 +175,16 @@ def test_display_is_a_name_or_an_absolute_path(monkeypatch, absolute):
             server.accept()[0].close()
 
 
-def test_without_wayland_the_layout_is_unknown():
+@pytest.fixture
+def linux(monkeypatch):
+    monkeypatch.setattr(keyboard_layout, "_ON_MAC", False)
+
+
+def test_without_wayland_the_layout_is_unknown(linux):
     assert layout_labels() == {}
 
 
-def test_without_the_library_the_layout_is_unknown(monkeypatch):
+def test_without_the_library_the_layout_is_unknown(linux, monkeypatch):
     monkeypatch.setattr(keyboard_layout, "compositor_keymap", lambda: GERMAN_KEYMAP)
     monkeypatch.setattr(keyboard_layout, "_XKB_LIBRARY", "libnotinstalled.so.0")
     assert layout_labels() == {}
@@ -205,6 +210,25 @@ def test_labels_follow_the_first_layout_of_the_keymap(xkb):
     }
 
 
-def test_invalid_keymap_leaves_the_layout_unknown(xkb, monkeypatch):
+def test_invalid_keymap_leaves_the_layout_unknown(xkb, linux, monkeypatch):
     monkeypatch.setattr(keyboard_layout, "compositor_keymap", lambda: b"xkb_keymap {")
     assert layout_labels() == {}
+
+
+def test_macos_layout_is_read_from_the_system(monkeypatch):
+    monkeypatch.setattr(keyboard_layout, "_ON_MAC", True)
+    monkeypatch.setattr(keyboard_layout_macos, "layout_labels", lambda: {"KeyZ": "Y"})
+    assert layout_labels() == {"KeyZ": "Y"}
+
+
+def test_macos_labels_follow_the_text_of_each_virtual_key():
+    # What a German layout produces; 0 is the key A and not a missing value.
+    texts = {0x06: "y", 0x10: "z", 0x00: "a", 0x1B: "ß", 0x18: "´", 0x0A: "<", 0x31: " "}
+    assert keyboard_layout_macos.labels_from(lambda code: texts.get(code, "")) == {
+        "KeyZ": "Y",
+        "KeyY": "Z",
+        "KeyA": "A",
+        "Minus": "ß",
+        "Equal": "´",
+        "IntlBackslash": "<",
+    }

@@ -1,10 +1,14 @@
 """Name keys the way they are labelled on the user's own keyboard."""
 
 import ctypes
+import sys
 from contextlib import suppress
 
-from .keys import KEYS, LAYOUT_KEYS
+from . import keyboard_layout_macos
+from .keys import KEYS, LAYOUT_KEYS, label_from_text
 from .wayland_keymap import KeymapError, compositor_keymap
+
+_ON_MAC = sys.platform == "darwin"
 
 # Provided by Qt's Wayland plugin, which has already loaded it under this name.
 _XKB_LIBRARY = "libxkbcommon.so.0"
@@ -32,8 +36,11 @@ _DEAD_KEYS = {
 def layout_labels() -> dict[str, str]:
     """Label letters, digits, and punctuation by key name; empty if the layout is unknown.
 
-    This may wait for the compositor for up to a second.
+    Under Wayland, this may wait for the compositor for up to a second. Under macOS, it must
+    run in the main thread.
     """
+    if _ON_MAC:
+        return keyboard_layout_macos.layout_labels()
     with suppress(KeymapError, OSError):  # OSError: the library is not available.
         return keymap_labels(compositor_keymap())
     return {}
@@ -62,11 +69,7 @@ def _label(xkb: ctypes.CDLL, state: int, code: int) -> str:
         return accent
     buffer = ctypes.create_string_buffer(16)
     xkb.xkb_state_key_get_utf8(state, code, buffer, len(buffer))
-    text = buffer.value.decode("utf-8", "replace")
-    if not text.isprintable() or text.isspace():
-        return ""
-    # "ß" has no single capital letter in Python and is labelled as is.
-    return text.upper() if len(text.upper()) == len(text) else text
+    return label_from_text(buffer.value.decode("utf-8", "replace"))
 
 
 def _load_xkb() -> ctypes.CDLL:
