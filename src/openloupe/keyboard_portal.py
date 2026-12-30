@@ -51,6 +51,9 @@ def token_path() -> Path:
 class PortalBackend:
     """One portal session at a time; see KeyboardBackend for the interface."""
 
+    # The portal shows its dialog whenever a stored access is no longer valid.
+    recheck_interval_s = None
+
     def __init__(self, stop: threading.Event):
         self._stop = stop
         self._connection: DBusConnection | None = None
@@ -58,7 +61,8 @@ class PortalBackend:
         # Filled with signals while any other message is awaited.
         self._session_closed: deque[Message] = deque()
 
-    def open(self) -> None:
+    def open(self, ask: bool) -> None:
+        # The portal decides itself whether to ask; it cannot check silently.
         if not os.environ.get("WAYLAND_DISPLAY"):
             raise KeyboardUnsupported
         self._connect()

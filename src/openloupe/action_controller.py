@@ -89,10 +89,12 @@ class ActionController(QObject):
     def start(self) -> None:
         """Run all output scripts now and from then on in their intervals.
 
-        Buttons with shortcuts need keyboard access, which is obtained here and not by a touch.
+        Buttons with shortcuts need keyboard access, which is taken up here and not by a touch.
+        Where the system can tell without asking, a missing access is only reported; it is
+        requested when a shortcut is set up.
         """
         if any(isinstance(action, ShortcutAction) for action in self.actions):
-            self.keyboard.request_access()
+            self.keyboard.restore_access()
         for index in range(KEY_COUNT):
             self._start_refreshing(index)
 

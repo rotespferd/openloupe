@@ -243,7 +243,15 @@ def test_opening_and_closing_requests_access_only_with_shortcuts_and_never_write
         window.select_key(1)
         window.close()
         assert path.read_bytes() == original
+    # Starting takes up a kept access but leaves asking to setting up a shortcut.
+    assert keyboard_backend.asked == 0
     app.processEvents()
+
+
+def test_setting_up_the_first_shortcut_asks_for_access(window, keyboard_backend, wait_until):
+    window.set_action(0, ShortcutAction(("KeyA",)))
+    wait_until(lambda: window.action_controller.keyboard.access is Access.GRANTED)
+    assert keyboard_backend.asked == 1
 
 
 def test_recorded_shortcut_is_shown_and_stored(window, fields, linux_labels):

@@ -1,4 +1,5 @@
 import pytest
+from PySide6.QtTest import QTest
 
 from openloupe import keyboard as keyboard_module
 from openloupe.keyboard import Access, Keyboard
@@ -156,3 +157,21 @@ def test_platform_without_backend_is_unsupported(keyboard, monkeypatch):
     monkeypatch.setattr(keyboard_module, "_backend_type", None)
     keyboard.request_access()
     assert keyboard.access is Access.UNSUPPORTED
+
+
+def test_restoring_never_asks_where_the_platform_can_check(keyboard, keyboard_backend, wait_until):
+    keyboard.restore_access()
+    wait_until(lambda: keyboard.access is Access.GRANTED)
+    assert (keyboard_backend.opened, keyboard_backend.asked) == (1, 0)
+
+
+def test_missing_access_is_not_checked_again_without_a_recheck_interval(
+    keyboard, keyboard_backend, wait_until
+):
+    keyboard_backend.open_error = KeyboardError("Fehlt")
+    keyboard.restore_access()
+    wait_until(lambda: keyboard.access is Access.MISSING)
+    keyboard_backend.open_error = None
+    QTest.qWait(300)
+    assert keyboard.access is Access.MISSING
+    assert keyboard_backend.opened == 1
