@@ -10,12 +10,13 @@ from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QScrollArea
 
-from openloupe import action_editor, protocol, shortcut_trigger
+from openloupe import action_editor, protocol, shortcut_editor, shortcut_trigger
 from openloupe.actions import NoAction, ShortcutAction
 from openloupe.config import DEFAULT_CONFIGURATION, load_config, save_config
 from openloupe.gui import MainWindow
 from openloupe.keyboard import Access
 from openloupe.keyboard_types import KeyboardError, KeyboardUnsupported
+from openloupe.keys import keys_for
 
 TAPPED_A = [("KeyA", True), ("KeyA", False)]
 
@@ -32,7 +33,7 @@ def choose_key(fields, name):
     fields.key.setCurrentIndex(fields.key.findData(name))
 
 
-def test_shortcut_is_composed_without_pressing_it(window, fields):
+def test_shortcut_is_composed_without_pressing_it(window, fields, linux_labels):
     editor = window.action_editor
     assert window.actions[0] == ShortcutAction()
     assert not fields.isHidden()
@@ -93,6 +94,17 @@ def test_editing_keeps_the_mode_of_a_stored_shortcut(window):
     window.set_action(0, ShortcutAction(("KeyA",), "hold"))
     window.action_editor.shortcut_fields.modifiers["AltRight"].click()
     assert window.actions[0] == ShortcutAction(("AltRight", "KeyA"), "hold")
+
+
+def test_keys_unknown_to_the_platform_are_not_offered_but_kept(window, monkeypatch):
+    monkeypatch.setattr(shortcut_editor, "KEYS", keys_for("darwin"))
+    window.set_action(0, ShortcutAction(("F21",)))
+    fields = window.action_editor.shortcut_fields
+    assert fields.key.currentText() == "F21"
+    fields.modifiers["ShiftLeft"].click()
+    assert window.actions[0] == ShortcutAction(("ShiftLeft", "F21"))
+    choose_key(fields, "KeyA")
+    assert fields.key.findData("F22") < 0
 
 
 def test_mode_is_chosen_per_button_and_survives_a_restart(window, fields, app):
@@ -234,7 +246,7 @@ def test_opening_and_closing_requests_access_only_with_shortcuts_and_never_write
     app.processEvents()
 
 
-def test_recorded_shortcut_is_shown_and_stored(window, fields):
+def test_recorded_shortcut_is_shown_and_stored(window, fields, linux_labels):
     fields.mode_selector.setCurrentIndex(1)
     fields.recorder.click()
     press(fields.recorder, "ControlLeft")

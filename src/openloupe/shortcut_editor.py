@@ -61,6 +61,9 @@ class _KeySelector(_Selector):
 
     def show_key(self, name: str | None) -> None:
         with QSignalBlocker(self):
+            if name is not None and self.findData(name) < 0:
+                # A stored key that this platform lacks must survive editing the modifiers.
+                self.addItem(KEYS[name].label, name)
             self.setCurrentIndex(0 if name is None else self.findData(name))
 
     def accept_text(self) -> None:
@@ -191,10 +194,10 @@ class ShortcutFields(QWidget):
 
 
 def _listed_keys(layout: Mapping[str, str]) -> list[Key]:
-    """Group all keys except modifiers; sort those by label that differ between layouts."""
+    """Group the keys of this platform except modifiers; sort layout-dependent ones by label."""
     groups: dict[str, list[Key]] = {}
     for key in KEYS.values():
-        if key.name not in MODIFIERS:
+        if key.available and key.name not in MODIFIERS:
             groups.setdefault(key.group, []).append(key)
     for keys in groups.values():
         if keys[0].name in LAYOUT_KEYS:

@@ -10,7 +10,7 @@ from fake_keyboard import FakeKeyboardBackend  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from openloupe import applications, desktop_entries, keyboard, protocol  # noqa: E402
+from openloupe import applications, desktop_entries, keyboard, keys, protocol  # noqa: E402
 from openloupe.config import DEFAULT_CONFIGURATION  # noqa: E402
 from openloupe.gui import MainWindow  # noqa: E402
 
@@ -40,6 +40,12 @@ def keyboard_backend(monkeypatch):
 def unknown_layout(monkeypatch):
     """Labels must not depend on the keyboard layout of whoever runs the tests."""
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+
+
+@pytest.fixture
+def linux_labels(monkeypatch):
+    """Label keys as under Linux, whose modifier names differ from those under macOS."""
+    monkeypatch.setattr(keys, "KEYS", keys.keys_for("linux"))
 
 
 @pytest.fixture
