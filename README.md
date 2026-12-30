@@ -161,12 +161,17 @@ der Fehlerausgabe.
 ### Tastenkürzel
 
 Ein Tastenkürzel besteht aus beliebig vielen Modifiern und höchstens einer weiteren Taste,
-etwa „Meta links + L“, „F13“ oder „Alt rechts“ allein. Es lässt sich auf zwei Wegen festlegen:
+etwa „Meta links + L“, „F13“ oder „Alt rechts“ allein. Unter macOS heißen die Modifier
+Control, Option, Umschalt und Command. Angeboten werden nur Tasten, die das System kennt:
+Unter macOS fehlen F21 bis F24 sowie Medientasten und Lautstärke, die dort keine
+gewöhnlichen Tasten sind. Ein Kürzel aus einer Konfiguration von Linux mit einer solchen
+Taste bleibt erhalten, meldet beim Auslösen aber einen Fehler. Kürzel werden zwischen den
+Systemen nicht umgerechnet, etwa von Strg zu Command. Es lässt sich auf zwei Wegen festlegen:
 
 - **Aufnehmen:** „Tastenkürzel aufnehmen“ anklicken und das Kürzel drücken. Eine Taste
   schließt die Aufnahme mit den gehaltenen Modifiern ab; Modifier allein werden beim
   Loslassen übernommen. Ein erneuter Klick oder ein Wechsel in ein anderes Feld bricht ab
-  und behält das bisherige Kürzel. Unter macOS ist die Aufnahme noch nicht möglich.
+  und behält das bisherige Kürzel.
 - **Zusammenstellen:** Modifier ankreuzen und die Taste aus der Liste wählen; durch Tippen
   lässt sich darin suchen. Das geht auch mit Kürzeln, die der Desktop abfängt, bevor sie
   OpenLoupe erreichen, und mit Tasten, die auf der eigenen Tastatur fehlen.
@@ -190,23 +195,28 @@ Zielprogramm wechseln kann, und hält das Kürzel bei „Halten“ 1 Sekunde lan
 der Aktion bricht beides ab.
 
 Gemeint ist immer die **Position einer Taste**, nicht das Zeichen. Bezeichnet wird sie unter
-Wayland nach dem eingestellten Tastaturlayout, also danach, was sie ohne Modifier erzeugt.
-Tottasten erscheinen als ihr Akzent. Sind mehrere Layouts eingerichtet, zählt das erste.
+Wayland und macOS nach dem eingestellten Tastaturlayout, also danach, was sie ohne Modifier
+erzeugt. Tottasten erscheinen als ihr Akzent. Sind unter Wayland mehrere Layouts
+eingerichtet, zählt das erste; unter macOS zählt das gerade gewählte.
 Ein geändertes Layout wird übernommen, sobald die Einstellungen für Tastenkürzel erneut
 erscheinen, etwa nach einem Wechsel der Aktion. Lässt sich das Layout nicht lesen, gelten
 die Bezeichnungen einer US-Tastatur, und die Seitenleiste weist darauf hin: Auf einer
 deutschen Tastatur steht dann „Z“ für die Taste mit der Aufschrift „Y“.
 
-**Umgebungen:** Tastenkürzel funktionieren unter Linux in Wayland-Sitzungen, deren Desktop
-das RemoteDesktop-Portal für Tastaturen anbietet, also KDE und GNOME. Unter Sway,
-Hyprland, X11 und derzeit auch macOS nennt die Seitenleiste die fehlende Unterstützung;
+**Umgebungen:** Tastenkürzel funktionieren unter macOS und unter Linux in
+Wayland-Sitzungen, deren Desktop das RemoteDesktop-Portal für Tastaturen anbietet, also KDE
+und GNOME. Unter Sway, Hyprland und X11 nennt die Seitenleiste die fehlende Unterstützung;
 alle anderen Aktionen funktionieren dort weiterhin.
 
-**Freigabe:** Sobald ein Button „Tastenkürzel ausführen“ erhält, fragt das System einmal,
-ob OpenLoupe Eingaben steuern darf. Administratorrechte sind nicht nötig. Die Seitenleiste
-zeigt den Stand und bietet bei fehlender Freigabe „Freigabe anfragen“ an. OpenLoupe
-bittet das System, sie über Neustarts hinweg beizubehalten, und stellt sie beim nächsten
-Start wieder her. Dafür liegt ein Token in
+So lässt sich etwa das Diktierprogramm [Hex](https://github.com/kitlangton/Hex) bedienen:
+dessen Tastenkürzel zuweisen, als Auslöseart „Halten, solange berührt“ wählen, und Hex
+nimmt auf, solange der Finger aufliegt.
+
+**Freigabe unter Linux:** Sobald ein Button „Tastenkürzel ausführen“ erhält, fragt das
+System einmal, ob OpenLoupe Eingaben steuern darf. Administratorrechte sind nicht nötig.
+Die Seitenleiste zeigt den Stand und bietet bei fehlender Freigabe „Freigabe anfragen“ an.
+OpenLoupe bittet das System, sie über Neustarts hinweg beizubehalten, und stellt sie beim
+nächsten Start wieder her. Dafür liegt ein Token in
 `${XDG_STATE_HOME:-~/.local/state}/openloupe/keyboard-portal-token`.
 
 - Das System bindet die Freigabe an die Anwendung, als die es OpenLoupe erkennt. Das hängt
@@ -216,6 +226,18 @@ Start wieder her. Dafür liegt ein Token in
   ein Symbol in der Kontrollleiste. Das lässt sich in OpenLoupe nicht abschalten. Wird die
   Steuerung dort beendet, melden Tastenkürzel einen Fehler, bis die Freigabe erneut
   angefragt wird.
+
+**Freigabe unter macOS:** OpenLoupe braucht die Freigabe unter Systemeinstellungen →
+Datenschutz & Sicherheit → Bedienungshilfen. Sobald ein Button „Tastenkürzel ausführen“
+erhält, oder über „Freigabe anfragen“ in der Seitenleiste, öffnet macOS einen Hinweis, der
+dorthin führt. Beim Start prüft OpenLoupe nur und fragt nicht. Eine erteilte Freigabe wirkt
+innerhalb einer Sekunde, ohne Neustart und ohne neue Zuweisung. Bis dahin zeigt ein
+berührter Button „Fehler“, und die Seitenleiste nennt den Weg zur Freigabe.
+
+- macOS bindet die Freigabe an das Programm, das OpenLoupe gestartet hat. Bei einem Start
+  aus dem Terminal steht dort das Terminal, das damit selbst Tasten auslösen darf.
+- Unter Nix ändert sich der Pfad des Programms mit jedem Build. Danach kann die Freigabe
+  verloren sein: Den alten Eintrag unter Bedienungshilfen entfernen und neu erteilen.
 
 ## macOS
 
