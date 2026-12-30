@@ -1,7 +1,7 @@
 ---
 id: 003-04
 title: Tastenkürzel unter macOS und plattformübergreifende Abnahme
-status: bereit
+status: in-arbeit
 depends_on: [003-02, 003-03]  # Pläne, die vorher umgesetzt sein müssen
 blocked_by: []                # ADRs, die noch nicht akzeptiert sind
 spec: ../../specs/003-tastenkuerzel-ausfuehren.md
