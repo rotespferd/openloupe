@@ -455,8 +455,16 @@ bestätigt. Die Bezeichnungen nach deutschem und US-Layout wurden mit KWin 6.8.4
 Sitzung ohne Bildschirm geprüft; das Aufnehmen mit echter
 Tastatur unter KDE hat der Benutzer bestätigt. Die Meldung zur fehlenden Unterstützung wurde in einer Sway-Sitzung ohne
 Bildschirm geprüft. Offen sind Tastenkürzel unter GNOME und die Freigabe nach einem
-Neustart des Rechners. Unter
-Sway und für die Touch-Eingabe unter macOS steht der Hardwaretest aus.
+Neustart des Rechners. Unter Sway steht der Hardwaretest aus.
+
+Am Live S unter macOS hat der Benutzer Tastenkürzel geprüft: Control + Umschalt + K, eine
+einzelne Taste, die rechte Option-Taste allein und F13 kommen als genau diese Tasten an. Hex
+nimmt mit „Halten“ auf, solange der Finger aufliegt, auch 30 Sekunden lang. Bei fehlender
+Freigabe fragt der Start nicht, ein berührter Button zeigt „Fehler“, das Einrichten eines
+Kürzels zeigt den Hinweis von macOS, und eine danach erteilte Freigabe wirkt ohne Neustart.
+**Bekannter Fehler:** Bei minimiertem OpenLoupe kommen unter macOS keine Kürzel an, weder im
+Vordergrundprogramm noch global; vermutlich drosselt App Nap das Programm. Offen sind dort
+außerdem das Aufnehmen mit echter Tastatur und ein Neustart mit erteilter Freigabe.
 
 PySide6/Qt und die übrigen Abhängigkeiten behalten ihre jeweiligen Lizenzen.
 
