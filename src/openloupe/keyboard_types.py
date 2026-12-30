@@ -5,7 +5,7 @@ from typing import Protocol
 
 UNSUPPORTED_MESSAGE = (
     "Tastenkürzel werden in dieser Umgebung nicht unterstützt. "
-    "Möglich sind sie unter KDE und GNOME mit Wayland."
+    "Möglich sind sie unter macOS sowie unter KDE und GNOME mit Wayland."
 )
 
 
@@ -39,8 +39,15 @@ class KeyboardBackend(Protocol):
     It is created with a threading.Event that ends waiting for the user in open().
     """
 
-    def open(self) -> None:
-        """Obtain access, asking the user if necessary, or raise KeyboardError."""
+    # How often a missing access is checked again with open(ask=False), so that granting it
+    # later takes effect; None if the platform cannot check without asking.
+    recheck_interval_s: float | None
+
+    def open(self, ask: bool) -> None:
+        """Obtain access or raise KeyboardError.
+
+        Without ask, the user is not asked where the platform can check silently.
+        """
 
     def send(self, key: str, pressed: bool) -> None:
         """Press or release one key from KEYS or raise KeyboardError."""

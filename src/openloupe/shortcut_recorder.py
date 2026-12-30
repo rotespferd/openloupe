@@ -1,5 +1,7 @@
 """Record a shortcut by pressing it."""
 
+import sys
+
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QPushButton
@@ -10,13 +12,21 @@ IDLE_LABEL = "Tastenkürzel aufnehmen"
 RECORDING_LABEL = "Tastenkürzel drücken …"
 UNSUPPORTED_KEY_MESSAGE = "Diese Taste wird nicht unterstützt."
 
-_KEYS_BY_SCAN_CODE = {key.xkb_code: key.name for key in KEYS.values()}
+_ON_MAC = sys.platform == "darwin"
+# macOS reports the position as virtual key code, other platforms as scan code.
+_KEYS_BY_NATIVE_CODE = {
+    key.mac_code if _ON_MAC else key.xkb_code: key.name
+    for key in KEYS.values()
+    if key.available
+}
 _KEY_EVENTS = (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress, QEvent.Type.KeyRelease)
 
 
 def recorded_key(event: QKeyEvent) -> str | None:
     """Name the key by its position; Qt's key values depend on the layout."""
-    return _KEYS_BY_SCAN_CODE.get(event.nativeScanCode())
+    # Under macOS, 0 is the key A and not a missing value.
+    code = event.nativeVirtualKey() if _ON_MAC else event.nativeScanCode()
+    return _KEYS_BY_NATIVE_CODE.get(code)
 
 
 class ShortcutRecorder(QPushButton):

@@ -25,10 +25,15 @@ from .keyboard_types import (
 
 __all__ = ["Access", "Keyboard"]
 
+_backend_type: Callable[[threading.Event], KeyboardBackend] | None
 if sys.platform == "linux":
     from .keyboard_portal import PortalBackend
 
-    _backend_type: Callable[[threading.Event], KeyboardBackend] | None = PortalBackend
+    _backend_type = PortalBackend
+elif sys.platform == "darwin":
+    from .keyboard_macos import MacBackend
+
+    _backend_type = MacBackend
 else:
     _backend_type = None
 
@@ -59,6 +64,16 @@ class Keyboard(QObject):
 
     def request_access(self) -> None:
         """Ask the system for access, unless it is already granted or being requested."""
+        self._open(ask=True)
+
+    def restore_access(self) -> None:
+        """Take up an access the system has kept, asking only if it cannot tell otherwise.
+
+        Without access, it is checked again from time to time where the platform allows.
+        """
+        self._open(ask=False)
+
+    def _open(self, ask: bool) -> None:
         if self.access in (Access.REQUESTING, Access.GRANTED):
             return
         if _backend_type is None:
@@ -70,7 +85,7 @@ class Keyboard(QObject):
             self._worker.completed.connect(self.finished)
             self._worker.start()
         self._set_access(Access.REQUESTING, REQUESTING_MESSAGE)
-        self._worker.submit(self._worker.open)
+        self._worker.submit(lambda worker=self._worker: worker.open(ask))
 
     def press(self, owner: int, keys: tuple[str, ...]) -> None:
         """Hold the keys until release(); keys shared with other owners stay pressed."""
@@ -118,6 +133,8 @@ class _KeyboardWorker(QThread):
         self._backend = backend_type(self._stop)
         self._held = HeldKeys(self._backend.send)
         self._is_open = False
+        # Set while an access is missing that the backend can check for again.
+        self._next_recheck: float | None = None
 
     def submit(self, command: Callable[[], None]) -> None:
         self._commands.put(command)
@@ -132,21 +149,23 @@ class _KeyboardWorker(QThread):
                 with contextlib.suppress(queue.Empty):
                     self._commands.get(timeout=PROCESS_INTERVAL_S)()
                 self._notice_lost_access()
+                self._recheck_missing_access()
         finally:
             self._held.release_all()
             self._backend.close()
 
-    def open(self) -> None:
+    def open(self, ask: bool) -> None:
         try:
-            self._backend.open()
+            self._backend.open(ask)
         except KeyboardError as error:
             self._backend.close()
             unsupported = isinstance(error, KeyboardUnsupported)
+            if not unsupported:
+                self._schedule_recheck()
             access = Access.UNSUPPORTED if unsupported else Access.MISSING
             self.access_changed.emit(access, str(error))
         else:
-            self._is_open = True
-            self.access_changed.emit(Access.GRANTED, GRANTED_MESSAGE)
+            self._opened()
 
     def press(self, owner: int, keys: tuple[str, ...]) -> None:
         self._report(owner, lambda: self._held.press(owner, keys))
@@ -176,6 +195,27 @@ class _KeyboardWorker(QThread):
         else:
             self.completed.emit(owner, "")
 
+    def _opened(self) -> None:
+        self._is_open = True
+        self._next_recheck = None
+        self.access_changed.emit(Access.GRANTED, GRANTED_MESSAGE)
+
+    def _schedule_recheck(self) -> None:
+        if (interval := self._backend.recheck_interval_s) is not None:
+            self._next_recheck = time.monotonic() + interval
+
+    def _recheck_missing_access(self) -> None:
+        """Notice an access granted outside OpenLoupe, without asking the user again."""
+        if self._next_recheck is None or time.monotonic() < self._next_recheck:
+            return
+        try:
+            self._backend.open(ask=False)
+        except KeyboardError:
+            self._backend.close()
+            self._schedule_recheck()
+        else:
+            self._opened()
+
     def _notice_lost_access(self) -> None:
         if not self._is_open:
             return
@@ -185,4 +225,5 @@ class _KeyboardWorker(QThread):
             self._is_open = False
             self._held.discard()
             self._backend.close()
+            self._schedule_recheck()
             self.access_changed.emit(Access.MISSING, str(error))

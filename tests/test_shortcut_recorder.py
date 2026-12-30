@@ -4,6 +4,7 @@ from PySide6.QtCore import QEvent, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLineEdit, QVBoxLayout, QWidget
 
+from openloupe.keys import KEYS
 from openloupe.shortcut_recorder import (
     IDLE_LABEL,
     RECORDING_LABEL,
@@ -133,3 +134,9 @@ def test_losing_the_focus_cancels(recorder):
     assert recorder.text() == IDLE_LABEL
     assert recorder.held_modifiers == ()
     assert recorder.results == []
+
+
+def test_virtual_key_zero_is_the_key_a(recorder):
+    # macOS reports the key A as virtual key 0, which must not count as missing.
+    send_key(recorder, QEvent.Type.KeyPress, KEYS["KeyA"].xkb_code, 0)
+    assert recorder.results == [("KeyA",)]

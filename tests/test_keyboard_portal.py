@@ -139,14 +139,14 @@ def backend(portal):
 
 
 def test_access_covers_only_the_keyboard_and_is_kept(backend, portal):
-    backend.open()
+    backend.open(ask=True)
     methods = [name for name, _ in portal.calls]
     assert methods == ["Hello", "AddMatch", "Get", "CreateSession", "SelectDevices", "Start"]
     assert portal.options("SelectDevices") == {"types": ("u", 1), "persist_mode": ("u", 2)}
 
 
 def test_keys_are_sent_as_positions(backend, portal):
-    backend.open()
+    backend.open(ask=True)
     backend.send("AltRight", True)
     backend.send("F13", True)
     backend.send("AltRight", False)
@@ -154,12 +154,12 @@ def test_keys_are_sent_as_positions(backend, portal):
 
 
 def test_every_start_replaces_the_token(backend, portal, reconnect):
-    backend.open()
+    backend.open(ask=True)
     assert token_path().read_text() == "token-1"
     assert stat.S_IMODE(token_path().stat().st_mode) == 0o600
     backend.close()
     second = reconnect()
-    backend.open()
+    backend.open(ask=True)
     assert second.options("SelectDevices")["restore_token"] == ("s", "token-1")
     assert token_path().read_text() == "token-2"
     assert list(token_path().parent.iterdir()) == [token_path()]
@@ -167,7 +167,7 @@ def test_every_start_replaces_the_token(backend, portal, reconnect):
 
 def test_access_works_even_if_the_token_cannot_be_stored(backend, portal, home):
     (home / "state").write_text("not a directory")
-    backend.open()
+    backend.open(ask=True)
     backend.send("KeyA", True)
     assert portal.keys() == [(30, 1)]
 
@@ -176,33 +176,33 @@ def test_access_works_even_if_the_token_cannot_be_stored(backend, portal, home):
 def test_refusal_explains_how_to_grant_access(backend, portal, code, message):
     portal.start_code = code
     with pytest.raises(KeyboardError, match=f"{message}.*Freigabe anfragen"):
-        backend.open()
+        backend.open(ask=True)
     assert not token_path().exists()
 
 
 def test_access_without_keyboard_is_not_enough(backend, portal):
     portal.granted_devices = 2
     with pytest.raises(KeyboardError, match="keine Tastatur"):
-        backend.open()
+        backend.open(ask=True)
 
 
 def test_missing_keyboard_support_is_unsupported(backend, portal):
     portal.device_types = 2
     with pytest.raises(KeyboardUnsupported, match="nicht unterstützt"):
-        backend.open()
+        backend.open(ask=True)
     assert "CreateSession" not in [name for name, _ in portal.calls]
 
 
 def test_missing_portal_is_unsupported(backend, portal):
     portal.rejected = {"Get"}
     with pytest.raises(KeyboardUnsupported):
-        backend.open()
+        backend.open(ask=True)
 
 
 def test_session_without_wayland_is_unsupported(backend, portal, monkeypatch):
     monkeypatch.delenv("WAYLAND_DISPLAY")
     with pytest.raises(KeyboardUnsupported):
-        backend.open()
+        backend.open(ask=True)
     assert [name for name, _ in portal.calls] == ["Hello"]
 
 
@@ -213,7 +213,7 @@ def test_missing_session_bus_is_unsupported(backend, monkeypatch, error):
 
     monkeypatch.setattr(keyboard_portal, "open_dbus_connection", fail)
     with pytest.raises(KeyboardUnsupported):
-        backend.open()
+        backend.open(ask=True)
 
 
 def test_open_dialog_ends_with_openloupe(portal):
@@ -222,13 +222,13 @@ def test_open_dialog_ends_with_openloupe(portal):
     backend = PortalBackend(stop)
     threading.Timer(0.05, stop.set).start()
     with pytest.raises(KeyboardError):
-        backend.open()
+        backend.open(ask=True)
     backend.close()
     assert portal.calls[-1][0] == "Close"
 
 
 def test_session_ended_by_the_user_is_noticed(backend, portal):
-    backend.open()
+    backend.open(ask=True)
     backend.process()
     portal.end_session()
     with pytest.raises(KeyboardSessionLost, match="beendet"):
@@ -238,7 +238,7 @@ def test_session_ended_by_the_user_is_noticed(backend, portal):
 
 
 def test_session_end_is_noticed_while_keys_are_sent(backend, portal):
-    backend.open()
+    backend.open(ask=True)
     portal.end_session()
     backend.send("KeyA", True)
     with pytest.raises(KeyboardSessionLost):
@@ -246,7 +246,7 @@ def test_session_end_is_noticed_while_keys_are_sent(backend, portal):
 
 
 def test_lost_connection_ends_the_session(backend, portal):
-    backend.open()
+    backend.open(ask=True)
     portal.disconnected = True
     with pytest.raises(KeyboardSessionLost):
         backend.process()
@@ -257,7 +257,7 @@ def test_lost_connection_ends_the_session(backend, portal):
 
 
 def test_unanswered_key_ends_the_session(backend, portal):
-    backend.open()
+    backend.open(ask=True)
     portal.silent = {"NotifyKeyboardKeycode"}
     with pytest.raises(KeyboardSessionLost, match="antwortet nicht"):
         backend.send("KeyA", True)
@@ -266,7 +266,7 @@ def test_unanswered_key_ends_the_session(backend, portal):
 
 
 def test_rejected_key_is_an_error_without_ending_the_session(backend, portal):
-    backend.open()
+    backend.open(ask=True)
     portal.rejected = {"NotifyKeyboardKeycode"}
     with pytest.raises(KeyboardError) as caught:
         backend.send("KeyA", True)
@@ -275,7 +275,7 @@ def test_rejected_key_is_an_error_without_ending_the_session(backend, portal):
 
 
 def test_close_ends_the_session_once(backend, portal):
-    backend.open()
+    backend.open(ask=True)
     backend.close()
     backend.close()
     assert [name for name, _ in portal.calls].count("Close") == 1

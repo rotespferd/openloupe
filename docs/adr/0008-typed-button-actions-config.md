@@ -88,7 +88,12 @@ ebenfalls ohne neue Schema-Version hinzu. `test_actions.py` und `test_config.py`
 Roundtrip, feste Reihenfolge und Ablehnung ungültiger Tasten. Dass Positionen wie
 vorgesehen ankommen, wurde am 2026-12-27 unter KDE/Wayland mit einem Testfenster bestätigt,
 das Keycodes anzeigt: eine einzelne Taste, Umschalt links + B, Strg + Umschalt + K, die
-rechte Alt-Taste allein und F13. GNOME und macOS sind noch nicht geprüft.
+rechte Alt-Taste allein und F13. Unter macOS
+([003-04](../plans/003-tastenkuerzel/04-tastenkuerzel-unter-macos.md)) bildet `keys.py` jede
+Position zusätzlich auf den virtuellen Keycode ab; `test_keys.py` prüft deren Eindeutigkeit.
+Positionen, die macOS nicht kennt, bleiben in der Datei erhalten. Am 2026-12-30 kamen dort
+Control + Umschalt + K, eine einzelne Taste, die rechte Option-Taste allein und F13 wie
+vorgesehen an. GNOME ist noch nicht geprüft.
 
 ## Pros and Cons of the Options
 
