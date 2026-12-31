@@ -1,11 +1,11 @@
 ---
 name: implement-plan
-description: Setze genau einen vorhandenen Implementationsplan anhand seiner Spec und der akzeptierten ADRs um, einschließlich Feature-Branch, blockweisen Commits, Abnahme und Abschlussbericht. Verwende den Skill für die Umsetzung eines Plans; halte bei neuen Architekturentscheidungen an.
+description: Setze genau einen vorhandenen Implementationsplan aus OpenTodo anhand seiner Spec und der akzeptierten ADRs um, einschließlich Feature-Branch, blockweisen Commits, Abnahme und Abschlussbericht. Verwende den Skill für die Umsetzung eines Plans; halte bei neuen Architekturentscheidungen an.
 ---
 
 # Implementationsplan umsetzen
 
-Setze genau einen Implementationsplan um. Die Spec sagt, **was** entstehen soll, der Plan, **wie**. Deine Aufgabe ist, daraus funktionierenden Code zu machen, den ein Mensch gern liest und weiterpflegt.
+Setze genau einen Implementationsplan um. Er liegt als Aufgabe in OpenTodo; Projekt, Sections und Umgang damit beschreibt `AGENTS.md` unter "Implementationspläne in OpenTodo". Die Spec sagt, **was** entstehen soll, der Plan, **wie**. Deine Aufgabe ist, daraus funktionierenden Code zu machen, den ein Mensch gern liest und weiterpflegt.
 
 Du triffst dabei viele kleine Entscheidungen selbst. **Neue Architekturentscheidungen triffst du nicht**, sondern hältst an und legst sie dem Nutzer vor.
 
@@ -15,15 +15,15 @@ Sag dem Nutzer in ein bis zwei Sätzen, was du vorhast, bevor du anfängst. Gib 
 
 ### 1. Startbedingungen prüfen
 
-Nimm den genannten Plan. Wurde keiner genannt, such unter `docs/plans/` oder am projektüblichen Ort nach startbaren Plänen. Gibt es genau einen, nimm ihn. Bei mehreren nenne sie und frag, welcher es sein soll.
+Nimm den genannten Plan und lies die Aufgabe mit `get_task` samt Kommentaren. Wurde keiner genannt, such im OpenTodo-Projekt nach startbaren Plänen in `ToDo`. Gibt es genau einen, nimm ihn. Bei mehreren nenne sie und frag, welcher es sein soll.
 
-Hol mit `git fetch` den aktuellen Stand und prüfe zuerst, ob es zur Plan-ID schon einen Feature-Branch gibt, lokal oder auf dem Remote. Wenn ja, wurde der Plan bereits begonnen: Wechsle dorthin, ermittle aus Commits und Code, was fertig ist, und mach dort weiter. Deutet etwas darauf hin, dass gerade jemand anderes daran arbeitet, frag nach.
+Hol mit `git fetch` den aktuellen Stand und prüfe zuerst, ob es zur Plan-ID schon einen Feature-Branch gibt, lokal oder auf dem Remote. Wenn ja, wurde der Plan bereits begonnen: Wechsle dorthin, ermittle aus Commits und Code, was fertig ist, und mach dort weiter. Deutet etwas darauf hin, dass gerade jemand anderes daran arbeitet, frag nach. Das gilt auch, wenn die Aufgabe in `Doing` steht, du aber keinen Branch findest. Steht sie in `Needs refinement`, kläre zuerst die offene Entscheidung (siehe "Wann du anhalten musst").
 
 Ein noch nicht begonnener Plan ist startbar, wenn:
 
-- sein `status` `bereit` ist,
-- `blocked_by` leer ist,
-- alle Pläne aus `depends_on` `umgesetzt` sind **und** ihre Ergebnisse im aktuellen Hauptbranch wirklich vorhanden sind. Ein Vorgänger auf einem noch nicht zusammengeführten Branch zählt nicht, weil dein Feature-Branch vom Hauptbranch abzweigt.
+- seine Aufgabe offen ist und in `ToDo` steht,
+- `open_adrs` im Kopf leer ist,
+- alle Vorgänger aus `blocked_by` der Aufgabe abgehakt sind **und** ihre Ergebnisse im aktuellen Hauptbranch wirklich vorhanden sind. `Done` allein genügt nicht: Ein Vorgänger auf einem noch nicht zusammengeführten Branch zählt nicht, weil dein Feature-Branch vom Hauptbranch abzweigt.
 
 Fehlt etwas davon, beginne nicht. Sag, worauf der Plan wartet. Setz nicht ungefragt stattdessen einen Vorgänger um.
 
@@ -37,12 +37,14 @@ git switch --no-track -c feat/012-03-csv-export origin/main
 ```
 
 - **Name:** Folge der Projektkonvention, sonst `feat/<plan-id>-<kurzer-name>`. Die Plan-ID gehört immer hinein, damit sich der Branch wiederfinden lässt.
-- **Lokaler Hauptbranch ist voraus:** Enthält er Commits, die auf dem Remote noch fehlen, etwa Spec oder Plan, zweige vom lokalen ab und erwähne das im Bericht. Sind beide auseinandergelaufen, frag nach.
+- **Lokaler Hauptbranch ist voraus:** Enthält er Commits, die auf dem Remote noch fehlen, etwa Spec oder ADRs, zweige vom lokalen ab und erwähne das im Bericht. Sind beide auseinandergelaufen, frag nach.
 - **Kein Remote oder nicht erreichbar:** Zweige vom lokalen Hauptbranch ab und sag, dass du den Stand nicht abgleichen konntest.
 - **Fremde Änderungen schützen:** Nicht committete Änderungen, die nicht von dir stammen, bleiben unangetastet und kommen in keinen Commit. Verhindern sie den Wechsel oder betreffen sie dieselben Dateien, frag nach. Verwirf oder stashe sie nicht eigenmächtig.
-- **Ausnahme:** Sind Spec, Plan oder zugehörige ADRs selbst noch nicht committet, nimm sie als ersten Commit in den Branch auf. Liegen sie nur auf einem anderen Branch, frag nach.
+- **Ausnahme:** Sind Spec oder zugehörige ADRs selbst noch nicht committet, nimm sie als ersten Commit in den Branch auf. Liegen sie nur auf einem anderen Branch, frag nach.
 
 Arbeite nie direkt auf dem Hauptbranch.
+
+Verschieb die Aufgabe nach `Doing`, sobald der Branch steht, und kommentiere den Branchnamen. So ist sofort sichtbar, dass der Plan in Arbeit ist.
 
 ### 3. Einlesen
 
@@ -59,7 +61,7 @@ Prüfe mit `git diff <base_commit>..HEAD -- <pfade>`, ob sich die betroffenen St
 
 Widersprechen sich Vorgaben wesentlich, etwa Plan und ADR, entscheide nicht selbst, welche gewinnt, sondern halte an. Weicht nur der bestehende Code von einem ADR ab, folge dem ADR und erwähne die Abweichung im Abschlussbericht.
 
-Führe dann die vorhandenen Tests und Prüfungen einmal aus. Was schon vorher fehlschlägt, notierst du und reparierst es nicht nebenbei. Setz den Plan auf `in-arbeit`.
+Führe dann die vorhandenen Tests und Prüfungen einmal aus. Was schon vorher fehlschlägt, notierst du und reparierst es nicht nebenbei.
 
 ### 4. In logischen Blöcken umsetzen
 
@@ -81,7 +83,7 @@ Committe selbstständig und ohne Rückfrage. So bleibt jeder Zwischenstand nachv
 - Umgehe keine Commit-Hooks und schreib keine bestehende Historie um.
 - Nicht pushen, mergen oder Pull Requests anlegen, außer der Nutzer oder die Projektregeln verlangen es.
 
-Weiche im Kleinen vom Plan ab, wenn der Code es nahelegt, und merk dir die Abweichung für den Bericht. Baust du eine Schnittstelle leicht anders, auf die ein späterer Plan setzt, pass dessen "Voraussetzungen" an.
+Weiche im Kleinen vom Plan ab, wenn der Code es nahelegt, und merk dir die Abweichung für den Bericht. Baust du eine Schnittstelle leicht anders, auf die ein späterer Plan setzt, pass dessen "Voraussetzungen" in OpenTodo an.
 
 Ergänze keine Funktionen, die nicht in Spec oder Plan stehen. Fällt dir anderswo etwas auf, gehört es in den Bericht, nicht in den Diff.
 
@@ -94,13 +96,13 @@ Prüfe am Ende das Ganze, nicht nur den letzten Block:
 - Lies den gesamten Diff gegenüber dem Hauptbranch noch einmal so, als müsstest du ihn von jemand anderem freigeben. Nutze die Checkliste unten.
 - Aktualisiere Dokumentation, die durch die Änderung falsch geworden ist.
 
-Setz den Plan erst dann auf `umgesetzt` und committe das. Bleibt ein Kriterium unerfüllt oder kann nur der Nutzer es prüfen, lässt du ihn auf `in-arbeit` und sagst genau, was fehlt. Nachfolgende Pläne verlassen sich auf diesen Status.
+Erst dann hakst du die Aufgabe mit `complete_tasks` ab und verschiebst sie nach `Done`. Bleibt ein Kriterium unerfüllt oder kann nur der Nutzer es prüfen, bleibt sie offen in `Doing`, und du sagst im Chat und als Kommentar genau, was fehlt. Nachfolgende Pläne verlassen sich auf diesen Stand.
 
 Schwäche keine Tests ab und überspringe keine, um zu einem grünen Ergebnis zu kommen.
 
 ### 6. Berichten
 
-Liefere den Abschlussbericht nach der Vorlage unten. Beginne nicht von selbst mit dem nächsten Plan, denn der soll in einer frischen Session starten.
+Liefere den Abschlussbericht nach der Vorlage unten im Chat. Kommentiere die Aufgabe zusätzlich mit einer Kurzfassung: Ergebnis, Branch mit letztem Commit, Abnahme, Abweichungen und Offenes. Beginne nicht von selbst mit dem nächsten Plan, denn der soll in einer frischen Session starten.
 
 ## Wann du anhalten musst
 
@@ -122,7 +124,7 @@ Halte auch an, wenn der Lösungsweg nicht trägt, ein ADR verletzt würde, Vorga
 So gehst du vor:
 
 1. Bring den laufenden Block in einen sauberen Zustand: Committe, was für sich lauffähig ist. Unfertiges bleibt uncommittet und wird genannt.
-2. Braucht es ein ADR, leg es im Format der vorhandenen mit Status **Vorgeschlagen** an. Trag es im Plan unter `blocked_by` ein, setz den Plan auf `blockiert` und committe beides. So geht die Frage nicht verloren, wenn die Session endet.
+2. Braucht es ein ADR, leg es im Format der vorhandenen mit Status **Vorgeschlagen** an, committe es und trag es im Kopf des Plans unter `open_adrs` ein. Verschieb die Aufgabe in jedem Fall nach `Needs refinement` und kommentiere Anlass, Optionen, Empfehlung und Stand. So geht die Frage nicht verloren, wenn die Session endet.
 3. Leg dem Nutzer die Entscheidung vor und warte:
 
 ```markdown
@@ -137,7 +139,7 @@ So gehst du vor:
 Welche Option soll gelten?
 ```
 
-4. Nach der Entscheidung: Pass das ADR an die gewählte Option an und setz es auf **Akzeptiert**. Ein dadurch abgelöstes ADR erhält den Status **Abgelöst durch ADR-NNN**, sein Inhalt bleibt unverändert. Verschieb das neue ADR im Plan von `blocked_by` nach `adrs`, korrigiere betroffene Planschritte, setz den Status auf `in-arbeit`, committe und mach weiter. Ist danach ein Großteil des Plans hinfällig, empfiehl stattdessen eine neue Planung.
+4. Nach der Entscheidung: Gibt es ein ADR, pass es an die gewählte Option an, setz es auf **Akzeptiert** und committe es. Ein dadurch abgelöstes ADR erhält den Status **Abgelöst durch ADR-NNN**, sein Inhalt bleibt unverändert. Verschieb das neue ADR im Plan von `open_adrs` nach `adrs`. Korrigiere in jedem Fall betroffene Planschritte in der Beschreibung, verschieb die Aufgabe nach `Doing` und mach weiter. Ist danach ein Großteil des Plans hinfällig, empfiehl stattdessen eine neue Planung.
 
 **Nur der Nutzer akzeptiert ADRs.** Schweigen oder eine allgemeine Aufforderung weiterzumachen ist keine Zustimmung zu einer Option, die er noch nicht gesehen hat.
 
@@ -178,13 +180,13 @@ Verzichte auf Kapselung, wo sie nichts verbirgt: Hüllen, die nur durchreichen, 
 
 ## Vorlage für den Abschlussbericht
 
-Halte ihn so knapp, dass man ihn in wenigen Minuten liest. Gib ihn im Chat aus und leg dafür keine Datei an, außer das Projekt sieht es vor.
+Halte ihn so knapp, dass man ihn in wenigen Minuten liest. Leg dafür keine Datei an.
 
 ```markdown
 # Abschlussbericht 012-03: Titel
 
 **Ergebnis:** Ein bis zwei Sätze, was jetzt funktioniert.
-**Stand:** umgesetzt oder in-arbeit (Grund)
+**Stand:** Done oder Doing (Grund)
 **Branch:** Name, abgezweigt von main bei Commit-Hash, Anzahl der Commits
 
 ## Was wie umgesetzt wurde
@@ -224,5 +226,5 @@ Berichte ehrlich. Nicht ausgeführte Prüfungen, bekannte Schwächen und schon v
 - Keine Datei ist zur Sammelstelle geworden, und jede neue Schnittstelle ist klar benannt und begrenzt.
 - Der Diff enthält nichts, was nicht zum Plan gehört.
 - Jeder logische Block ist committet, und es liegt nichts Eigenes mehr uncommittet herum.
-- Der Status des Plans stimmt.
+- Section und Häkchen der Aufgabe stimmen, und die Kurzfassung steht als Kommentar dort.
 - Der Bericht nennt Abweichungen und zwei oder drei Schlüsselstellen.
